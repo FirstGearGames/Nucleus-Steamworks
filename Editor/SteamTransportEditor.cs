@@ -38,6 +38,66 @@ namespace Nucleus.Integrations.Unity.Editor
         /// </summary>
         private string _steamworksVersionText = string.Empty;
         /// <summary>
+        /// The script reference the inspector's first row shows.
+        /// </summary>
+        private SerializedProperty _scriptSerializedProperty;
+        /// <summary>
+        /// How this transport's peers address each other.
+        /// </summary>
+        private SerializedProperty _addressingSerializedProperty;
+        /// <summary>
+        /// The Steam ID of the remote peer, shown while addressing by Steam ID.
+        /// </summary>
+        private SerializedProperty _remoteSteamIdSerializedProperty;
+        /// <summary>
+        /// The IP address or fake IP address of the remote peer.
+        /// </summary>
+        private SerializedProperty _remoteAddressSerializedProperty;
+        /// <summary>
+        /// The Steam ID the server at that address is expected to have.
+        /// </summary>
+        private SerializedProperty _expectedServerSteamIdSerializedProperty;
+        /// <summary>
+        /// Whether this peer only reaches others through Valve's relay network.
+        /// </summary>
+        private SerializedProperty _isRelayOnlyEnabledSerializedProperty;
+        /// <summary>
+        /// The port the server listens on while addressing by IP.
+        /// </summary>
+        private SerializedProperty _portSerializedProperty;
+        /// <summary>
+        /// The address the server binds to while addressing by IP.
+        /// </summary>
+        private SerializedProperty _bindAddressSerializedProperty;
+        /// <summary>
+        /// Whether this transport signs in as a dedicated game server.
+        /// </summary>
+        private SerializedProperty _isGameServerSerializedProperty;
+        /// <summary>
+        /// The maximum number of connections the server accepts.
+        /// </summary>
+        private SerializedProperty _maximumConnectionsSerializedProperty;
+        /// <summary>
+        /// The maximum number of connections the server accepts from a single Steam ID.
+        /// </summary>
+        private SerializedProperty _maximumConnectionsPerSteamIdSerializedProperty;
+        /// <summary>
+        /// The largest packet this transport sends in one piece.
+        /// </summary>
+        private SerializedProperty _maximumTransmissionUnitSerializedProperty;
+        /// <summary>
+        /// The send rate this transport is capped at.
+        /// </summary>
+        private SerializedProperty _sendRateKilobytesPerSecondSerializedProperty;
+        /// <summary>
+        /// Whether a client's Steam ticket is checked against Steam before it is admitted.
+        /// </summary>
+        private SerializedProperty _ticketAuthenticationEnabledSerializedProperty;
+        /// <summary>
+        /// Whether players' Steam IDs are shared between them.
+        /// </summary>
+        private SerializedProperty _shareSteamIdsEnabledSerializedProperty;
+        /// <summary>
         /// The status dot while the transport is running.
         /// </summary>
         private static readonly Color RunningColor = new(0.35f, 0.75f, 0.4f);
@@ -134,56 +194,55 @@ namespace Nucleus.Integrations.Unity.Editor
         /// <inheritdoc/>
         public override void OnInspectorGUI()
         {
-            NucleusInspectorGUI.DrawScriptField(serializedObject);
+            NucleusInspectorGUI.DrawScriptField(_scriptSerializedProperty);
 
             DrawSteamworksStatus();
 
             serializedObject.Update();
 
-            SerializedProperty addressingProperty = serializedObject.FindProperty("_addressing");
             // A mixed selection shows every field, so nothing a selected transport uses is hidden.
-            bool isMixed = addressingProperty.hasMultipleDifferentValues;
-            bool isSteamIdShown = isMixed || addressingProperty.enumValueIndex == (int)SteamAddressing.SteamId;
-            bool isIpAddressShown = isMixed || addressingProperty.enumValueIndex == (int)SteamAddressing.IpAddress;
-            bool isFakeIpShown = isMixed || addressingProperty.enumValueIndex == (int)SteamAddressing.FakeIp;
+            bool isMixed = _addressingSerializedProperty.hasMultipleDifferentValues;
+            bool isSteamIdShown = isMixed || _addressingSerializedProperty.enumValueIndex == (int)SteamAddressing.SteamId;
+            bool isIpAddressShown = isMixed || _addressingSerializedProperty.enumValueIndex == (int)SteamAddressing.IpAddress;
+            bool isFakeIpShown = isMixed || _addressingSerializedProperty.enumValueIndex == (int)SteamAddressing.FakeIp;
 
             EditorGUILayout.HelpBox($"{GetAddressingText(isSteamIdShown, isIpAddressShown, isFakeIpShown)}\n\n{SteamOwnershipText}", MessageType.Info);
 
-            EditorGUILayout.PropertyField(addressingProperty);
+            EditorGUILayout.PropertyField(_addressingSerializedProperty);
 
             using (new EditorGUI.IndentLevelScope())
             {
                 if (isSteamIdShown)
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("_remoteSteamId"));
+                    EditorGUILayout.PropertyField(_remoteSteamIdSerializedProperty);
 
                 if (isIpAddressShown || isFakeIpShown)
                 {
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("_remoteAddress"));
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("_expectedServerSteamId"));
+                    EditorGUILayout.PropertyField(_remoteAddressSerializedProperty);
+                    EditorGUILayout.PropertyField(_expectedServerSteamIdSerializedProperty);
                 }
 
                 if (isSteamIdShown || isFakeIpShown)
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("_isRelayOnlyEnabled"));
+                    EditorGUILayout.PropertyField(_isRelayOnlyEnabledSerializedProperty);
 
                 if (isIpAddressShown)
                 {
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("_port"));
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("_bindAddress"));
+                    EditorGUILayout.PropertyField(_portSerializedProperty);
+                    EditorGUILayout.PropertyField(_bindAddressSerializedProperty);
                 }
             }
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Server", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("_isGameServer"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("_maximumConnections"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("_maximumConnectionsPerSteamId"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("_maximumTransmissionUnit"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("_sendRateKilobytesPerSecond"));
+            EditorGUILayout.PropertyField(_isGameServerSerializedProperty);
+            EditorGUILayout.PropertyField(_maximumConnectionsSerializedProperty);
+            EditorGUILayout.PropertyField(_maximumConnectionsPerSteamIdSerializedProperty);
+            EditorGUILayout.PropertyField(_maximumTransmissionUnitSerializedProperty);
+            EditorGUILayout.PropertyField(_sendRateKilobytesPerSecondSerializedProperty);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Players", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("_ticketAuthenticationEnabled"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("_shareSteamIdsEnabled"));
+            EditorGUILayout.PropertyField(_ticketAuthenticationEnabledSerializedProperty);
+            EditorGUILayout.PropertyField(_shareSteamIdsEnabledSerializedProperty);
 
             serializedObject.ApplyModifiedProperties();
         }
@@ -193,11 +252,28 @@ namespace Nucleus.Integrations.Unity.Editor
         public override bool RequiresConstantRepaint() => Application.isPlaying;
 
         /// <summary>
-        /// Reads the Steamworks.NET version for the status box, or, while it is missing, looks for Git once per editor session so the
-        /// install button is drawn only where the Package Manager can use it.
+        /// Finds each serialized property once, as the inspector opens, rather than on every repaint. Also reads the Steamworks.NET
+        /// version for the status box, or, while it is missing, looks for Git once per editor session so the install button is drawn
+        /// only where the Package Manager can use it.
         /// </summary>
         private void OnEnable()
         {
+            _scriptSerializedProperty = serializedObject.FindProperty(NucleusInspectorGUI.ScriptPropertyName);
+            _addressingSerializedProperty = serializedObject.FindProperty("_addressing");
+            _remoteSteamIdSerializedProperty = serializedObject.FindProperty("_remoteSteamId");
+            _remoteAddressSerializedProperty = serializedObject.FindProperty("_remoteAddress");
+            _expectedServerSteamIdSerializedProperty = serializedObject.FindProperty("_expectedServerSteamId");
+            _isRelayOnlyEnabledSerializedProperty = serializedObject.FindProperty("_isRelayOnlyEnabled");
+            _portSerializedProperty = serializedObject.FindProperty("_port");
+            _bindAddressSerializedProperty = serializedObject.FindProperty("_bindAddress");
+            _isGameServerSerializedProperty = serializedObject.FindProperty("_isGameServer");
+            _maximumConnectionsSerializedProperty = serializedObject.FindProperty("_maximumConnections");
+            _maximumConnectionsPerSteamIdSerializedProperty = serializedObject.FindProperty("_maximumConnectionsPerSteamId");
+            _maximumTransmissionUnitSerializedProperty = serializedObject.FindProperty("_maximumTransmissionUnit");
+            _sendRateKilobytesPerSecondSerializedProperty = serializedObject.FindProperty("_sendRateKilobytesPerSecond");
+            _ticketAuthenticationEnabledSerializedProperty = serializedObject.FindProperty("_ticketAuthenticationEnabled");
+            _shareSteamIdsEnabledSerializedProperty = serializedObject.FindProperty("_shareSteamIdsEnabled");
+
 #if NUCLEUS_STEAMWORKS
             // Found by name, not by a Steamworks.NET type, since DISABLESTEAMWORKS compiles those types out while the package stays.
             UnityEditor.PackageManager.PackageInfo packageInfo = UnityEditor.PackageManager.PackageInfo.FindForPackageName(SteamworksPackageName);

@@ -15,29 +15,53 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Editor
     [CustomEditor(typeof(SteamBootstrap))]
     public class SteamBootstrapEditor : UnityEditor.Editor
     {
+        /// <summary>
+        /// The script reference the inspector's first row shows.
+        /// </summary>
+        private SerializedProperty _scriptSerializedProperty;
+        /// <summary>
+        /// Whether this bootstrap signs in as a dedicated game server.
+        /// </summary>
+        private SerializedProperty _gameServerEnabledSerializedProperty;
+        /// <summary>
+        /// The App ID, shown only while not a game server.
+        /// </summary>
+        private SerializedProperty _appIdSerializedProperty;
+        /// <summary>
+        /// The game server's port.
+        /// </summary>
+        private SerializedProperty _gameServerPortSerializedProperty;
+        /// <summary>
+        /// The game server's query port.
+        /// </summary>
+        private SerializedProperty _gameServerQueryPortSerializedProperty;
+        /// <summary>
+        /// The game server's login token.
+        /// </summary>
+        private SerializedProperty _gameServerLoginTokenSerializedProperty;
+
         /// <inheritdoc/>
         public override void OnInspectorGUI()
         {
             // Drawn here rather than by Nucleus, whose script row adds a second help button that ignores this component's HelpURL.
             using (new EditorGUI.DisabledScope(true))
-                EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Script"));
+                EditorGUILayout.PropertyField(_scriptSerializedProperty);
 
             serializedObject.Update();
-            SerializedProperty gameServerEnabledSerializedProperty = serializedObject.FindProperty("_gameServerEnabled");
 
             // The relaunch check is the user's Steam only, so a game server hides it.
-            if (!gameServerEnabledSerializedProperty.boolValue)
-                EditorGUILayout.PropertyField(serializedObject.FindProperty("_appId"));
+            if (!_gameServerEnabledSerializedProperty.boolValue)
+                EditorGUILayout.PropertyField(_appIdSerializedProperty);
 
-            EditorGUILayout.PropertyField(gameServerEnabledSerializedProperty, new GUIContent("Game Server", gameServerEnabledSerializedProperty.tooltip));
+            EditorGUILayout.PropertyField(_gameServerEnabledSerializedProperty, new GUIContent("Game Server", _gameServerEnabledSerializedProperty.tooltip));
 
             using (new EditorGUI.IndentLevelScope())
             {
-                if (gameServerEnabledSerializedProperty.boolValue)
+                if (_gameServerEnabledSerializedProperty.boolValue)
                 {
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("_gameServerPort"));
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("_gameServerQueryPort"));
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("_gameServerLoginToken"));
+                    EditorGUILayout.PropertyField(_gameServerPortSerializedProperty);
+                    EditorGUILayout.PropertyField(_gameServerQueryPortSerializedProperty);
+                    EditorGUILayout.PropertyField(_gameServerLoginTokenSerializedProperty);
                 }
             }
 
@@ -50,6 +74,19 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Editor
 
             EditorGUILayout.LabelField("Steam Initialized", steamBootstrap.IsSteamInitialized.ToString());
             EditorGUILayout.LabelField("Steam ID", steamBootstrap.OwnSteamId.ToString());
+        }
+
+        /// <summary>
+        /// Finds each serialized property once, as the inspector opens, rather than on every repaint.
+        /// </summary>
+        private void OnEnable()
+        {
+            _scriptSerializedProperty = serializedObject.FindProperty("m_Script");
+            _gameServerEnabledSerializedProperty = serializedObject.FindProperty("_gameServerEnabled");
+            _appIdSerializedProperty = serializedObject.FindProperty("_appId");
+            _gameServerPortSerializedProperty = serializedObject.FindProperty("_gameServerPort");
+            _gameServerQueryPortSerializedProperty = serializedObject.FindProperty("_gameServerQueryPort");
+            _gameServerLoginTokenSerializedProperty = serializedObject.FindProperty("_gameServerLoginToken");
         }
     }
 }
