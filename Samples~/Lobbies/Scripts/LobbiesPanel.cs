@@ -227,9 +227,9 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
         /// </summary>
         private void Awake()
         {
-            if (_steamBootstrap == null || _unityTransportManager == null || _steamTransport == null || NucleusUnity.BoundCoreManager is null)
+            if (_steamBootstrap == null || _unityTransportManager == null || _steamTransport == null || NucleusUnity.CoreManager is null)
             {
-                Debug.LogError($"[{nameof(LobbiesPanel)}] needs its [{nameof(SteamBootstrap)}], [{nameof(UnityTransportManager)}] and [{nameof(SteamTransport)}] set, and a bound CoreManager.");
+                Debug.LogError($"[{nameof(LobbiesPanel)}] needs its [{nameof(SteamBootstrap)}], [{nameof(UnityTransportManager)}] and [{nameof(SteamTransport)}] set, and a CoreManager.");
                 enabled = false;
 
                 return;
@@ -243,7 +243,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
                 return;
             }
 
-            _transportManager = NucleusUnity.BoundCoreManager.TransportManager;
+            _transportManager = NucleusUnity.CoreManager.TransportManager;
             _transportManager.ConnectionLocalStateChanged += OnConnectionLocalStateChanged;
             _steamBootstrap.SteamShutdownStarted += OnSteamShutdownStarted;
 

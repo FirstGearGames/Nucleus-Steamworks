@@ -187,9 +187,9 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
         /// </summary>
         private void Awake()
         {
-            if (_steamBootstrap == null || _unityTransportManager == null || _steamTransport == null || NucleusUnity.BoundCoreManager is null)
+            if (_steamBootstrap == null || _unityTransportManager == null || _steamTransport == null || NucleusUnity.CoreManager is null)
             {
-                Debug.LogError($"[{nameof(LobbyBrowserPanel)}] needs its [{nameof(SteamBootstrap)}], [{nameof(UnityTransportManager)}] and [{nameof(SteamTransport)}] set, and a bound CoreManager.");
+                Debug.LogError($"[{nameof(LobbyBrowserPanel)}] needs its [{nameof(SteamBootstrap)}], [{nameof(UnityTransportManager)}] and [{nameof(SteamTransport)}] set, and a CoreManager.");
                 enabled = false;
 
                 return;
@@ -205,7 +205,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
 
             _lobbyNameText = $"{SteamFriends.GetPersonaName()}'s lobby";
 
-            _transportManager = NucleusUnity.BoundCoreManager.TransportManager;
+            _transportManager = NucleusUnity.CoreManager.TransportManager;
             _transportManager.ConnectionLocalStateChanged += OnConnectionLocalStateChanged;
             _steamBootstrap.SteamShutdownStarted += OnSteamShutdownStarted;
 

@@ -144,9 +144,9 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.BanList
         /// </summary>
         private void Awake()
         {
-            if (_steamBootstrap == null || _unityTransportManager == null || _steamTransport == null || NucleusUnity.BoundCoreManager is null)
+            if (_steamBootstrap == null || _unityTransportManager == null || _steamTransport == null || NucleusUnity.CoreManager is null)
             {
-                Debug.LogError($"[{nameof(BanListPanel)}] needs its [{nameof(SteamBootstrap)}], [{nameof(UnityTransportManager)}] and [{nameof(SteamTransport)}] set, and a bound CoreManager.");
+                Debug.LogError($"[{nameof(BanListPanel)}] needs its [{nameof(SteamBootstrap)}], [{nameof(UnityTransportManager)}] and [{nameof(SteamTransport)}] set, and a CoreManager.");
                 enabled = false;
 
                 return;
@@ -158,9 +158,9 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.BanList
             _blacklistPath = Path.Combine(Application.persistentDataPath, BlacklistFileName);
             _steamTransport.ClientAdmissionFilter = OnClientAdmission;
 
-            _serverManager = NucleusUnity.BoundCoreManager.ServerManager;
-            _transportManager = NucleusUnity.BoundCoreManager.TransportManager;
-            _messageManager = NucleusUnity.BoundCoreManager.MessageManager;
+            _serverManager = NucleusUnity.CoreManager.ServerManager;
+            _transportManager = NucleusUnity.CoreManager.TransportManager;
+            _messageManager = NucleusUnity.CoreManager.MessageManager;
             _serverManager.ClientAuthenticated += OnClientAuthenticated;
             _serverManager.ClientDisconnecting += OnClientDisconnecting;
             _transportManager.ConnectionLocalStateChanged += OnConnectionLocalStateChanged;
