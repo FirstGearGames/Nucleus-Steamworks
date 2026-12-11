@@ -400,7 +400,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Also clears Steam's simulated conditions when this transport set any, since Steam keeps them for the whole process, which in the
         /// editor outlives the play session.
         /// </remarks>
-        public override Task ShutdownAsync()
+        public override Task DeinitializeAsync()
         {
             if (_isNetworkSimulationApplied)
             {
@@ -423,7 +423,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             ForgetAllSteamIds();
 
-            return base.ShutdownAsync();
+            return base.DeinitializeAsync();
         }
 
         /// <inheritdoc/>
