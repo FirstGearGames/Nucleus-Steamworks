@@ -85,6 +85,26 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         [Tooltip("Port Steam's server browser queries the game server on.")]
         private ushort _gameServerQueryPort = 27016;
         /// <summary>
+        /// The game's folder name the game server reports, which Steam's server browser matches servers by.
+        /// </summary>
+        /// <remarks>Steam leaves a server that reports none out of its internet list.</remarks>
+        [SerializeField]
+        [Tooltip("The game's folder name, which Steam's server browser matches servers by. spacewar for App ID 480.")]
+        private string _gameServerModDirectory = "spacewar";
+        /// <summary>
+        /// The description of the game the game server reports to Steam's server browser.
+        /// </summary>
+        [SerializeField]
+        [Tooltip("The game's description, shown in Steam's server browser.")]
+        private string _gameServerDescription = "Nucleus Steamworks sample";
+        /// <summary>
+        /// The game's version the game server reports, as four numbers with dots between them.
+        /// </summary>
+        /// <remarks>Steam leaves a server whose version has fewer parts, such as Unity's <c>1.0</c>, out of its internet list and reports no error.</remarks>
+        [SerializeField]
+        [Tooltip("The game's version, as four numbers such as 1.0.0.0. Steam leaves a server with fewer out of its internet list.")]
+        private string _gameServerVersion = "1.0.0.0";
+        /// <summary>
         /// The game server login token the server logs on with, or empty to log on anonymously.
         /// </summary>
         /// <remarks>
@@ -175,13 +195,17 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
                 return true;
             }
 
-            if (!GameServer.Init(0, _gameServerPort, _gameServerQueryPort, EServerMode.eServerModeAuthenticationAndSecure, Application.version))
+            if (!GameServer.Init(0, _gameServerPort, _gameServerQueryPort, EServerMode.eServerModeAuthenticationAndSecure, _gameServerVersion))
             {
                 Debug.LogError($"[{nameof(SteamBootstrap)}] could not initialize a Steam game server. steam_appid.txt must be in the project folder, or beside the executable in a build.");
 
                 return false;
             }
 
+            // Steam reads these as the server logs on.
+            SteamGameServer.SetProduct(SteamGameServerUtils.GetAppID().ToString());
+            SteamGameServer.SetModDir(_gameServerModDirectory);
+            SteamGameServer.SetGameDescription(_gameServerDescription);
             SteamGameServer.SetDedicatedServer(true);
 
             // Steam grants a fake address only to a game server that asked for one before it logged on; the transport reads the grant once it starts.

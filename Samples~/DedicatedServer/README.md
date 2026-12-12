@@ -28,5 +28,6 @@ A process here is either a Steam game server or a signed-in Steam player, never 
 ## Notes
 
 - Steam grants a new fake address each time the server process starts, which is why the server publishes it in its listing rather than having it configured.
-- If the server does not appear in the internet list, give it a login token in `SteamBootstrap`, made for the App ID on Steam's game server account page. Some setups list only servers that logged on with one. A pasted address works either way.
+- Steam lists only servers that report a mod directory and a version with four parts, such as `1.0.0.0`, and reports nothing about the others. Unity's own version is often `1.0`, so `SteamBootstrap` has a **Game Server Mod Directory** and a **Game Server Version** of its own.
+- A login token in `SteamBootstrap`, made for the App ID on Steam's game server account page, gives the server the same Steam ID every run.
 - The player count Steam lists comes from the auth sessions the server opens, and ticket authentication opens one for each player.
