@@ -52,8 +52,8 @@ namespace Nucleus.Integrations.Unity.Transports
                 _remoteSteamId = value;
 #if NUCLEUS_STEAMWORKS_ENABLED
 
-                if (_steamNetworkingTransport is not null)
-                    _steamNetworkingTransport.RemoteSteamId = value;
+                if (_steamSockets is not null)
+                    _steamSockets.RemoteSteamId = value;
 #endif
             }
         }
@@ -74,8 +74,8 @@ namespace Nucleus.Integrations.Unity.Transports
                 _remoteAddress = value;
 #if NUCLEUS_STEAMWORKS_ENABLED
 
-                if (_steamNetworkingTransport is not null)
-                    _steamNetworkingTransport.RemoteAddress = value;
+                if (_steamSockets is not null)
+                    _steamSockets.RemoteAddress = value;
 #endif
             }
         }
@@ -95,8 +95,8 @@ namespace Nucleus.Integrations.Unity.Transports
                 _expectedServerSteamId = value;
 #if NUCLEUS_STEAMWORKS_ENABLED
 
-                if (_steamNetworkingTransport is not null)
-                    _steamNetworkingTransport.ExpectedServerSteamId = value;
+                if (_steamSockets is not null)
+                    _steamSockets.ExpectedServerSteamId = value;
 #endif
             }
         }
@@ -106,23 +106,38 @@ namespace Nucleus.Integrations.Unity.Transports
         /// The transport this component configured, or <see langword="null"/> before it has.
         /// </summary>
         /// <remarks>Reads Steam IDs, the server's fake IP address and link status once the transport is added.</remarks>
-        public SteamNetworkingTransport SteamNetworkingTransport => _steamNetworkingTransport;
+        public SteamSockets SteamSockets => _steamSockets;
+        /// <summary>
+        /// The former name of <see cref="SteamSockets"/>.
+        /// </summary>
+        [Obsolete("SteamNetworkingTransport was renamed to SteamSockets; use SteamSockets instead.")]
+        public SteamSockets SteamNetworkingTransport => _steamSockets;
 
         /// <summary>
         /// A check every client asking to connect passes before the engine hears of it, or <see langword="null"/> to accept anyone while the
         /// server has room.
         /// </summary>
         /// <remarks>Accepted at any time and applied to the transport this component configures.</remarks>
-        public SteamNetworkingTransport.ConnectingClientFilterHandler ConnectingClientFilter
+        public SteamSockets.ConnectingClientValidatorHandler ConnectingClientValidator
         {
-            get => _connectingClientFilter;
+            get => _connectingClientValidator;
             set
             {
-                _connectingClientFilter = value;
+                _connectingClientValidator = value;
 
-                if (_steamNetworkingTransport is not null)
-                    _steamNetworkingTransport.ConnectingClientFilter = value;
+                if (_steamSockets is not null)
+                    _steamSockets.ConnectingClientValidator = value;
             }
+        }
+
+        /// <summary>
+        /// The former name of <see cref="ConnectingClientValidator"/>.
+        /// </summary>
+        [Obsolete("ConnectingClientFilter was renamed to ConnectingClientValidator; use ConnectingClientValidator instead.")]
+        public SteamSockets.ConnectingClientFilterHandler ConnectingClientFilter
+        {
+            get => ConnectingClientValidator is null ? null : new SteamSockets.ConnectingClientFilterHandler(ConnectingClientValidator);
+            set => ConnectingClientValidator = value is null ? null : new SteamSockets.ConnectingClientValidatorHandler(value);
         }
 
         /// <summary>
@@ -241,7 +256,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// The transport this component configured, or <see langword="null"/> before it has.
         /// </summary>
-        private SteamNetworkingTransport _steamNetworkingTransport;
+        private SteamSockets _steamSockets;
         /// <summary>
         /// The authenticator this component made, or <see langword="null"/> while Ticket Authentication is off.
         /// </summary>
@@ -249,7 +264,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// The filter handed to the transport, or <see langword="null"/> for none.
         /// </summary>
-        private SteamNetworkingTransport.ConnectingClientFilterHandler _connectingClientFilter;
+        private SteamSockets.ConnectingClientValidatorHandler _connectingClientValidator;
         /// <summary>
         /// The filter handed to the ticket authenticator, or <see langword="null"/> for none.
         /// </summary>
@@ -273,30 +288,30 @@ namespace Nucleus.Integrations.Unity.Transports
             _steamTicketAuthenticator?.Deinitialize();
             _steamTicketAuthenticator = null;
 
-            _steamNetworkingTransport = (SteamNetworkingTransport)await coreManager.TransportManager.AddTransportAsync<SteamNetworkingTransport>();
+            _steamSockets = (SteamSockets)await coreManager.TransportManager.AddTransportAsync<SteamSockets>();
 
-            _steamNetworkingTransport.Addressing = _addressing;
-            _steamNetworkingTransport.RemoteSteamId = _remoteSteamId;
-            _steamNetworkingTransport.RemoteAddress = _remoteAddress;
-            _steamNetworkingTransport.ExpectedServerSteamId = _expectedServerSteamId;
-            _steamNetworkingTransport.IsGameServer = _isGameServer;
-            _steamNetworkingTransport.SetMaximumConnections(_maximumConnections);
-            _steamNetworkingTransport.MaximumConnectionsPerSteamId = _maximumConnectionsPerSteamId;
-            _steamNetworkingTransport.Configuration.Port = _port;
-            _steamNetworkingTransport.SetBindAddress(_bindAddress);
-            _steamNetworkingTransport.Configuration.MaximumTransmissionUnit = _maximumTransmissionUnit;
-            _steamNetworkingTransport.SendRateKilobytesPerSecond = _sendRateKilobytesPerSecond;
-            _steamNetworkingTransport.IsRelayOnlyEnabled = _isRelayOnlyEnabled;
-            _steamNetworkingTransport.ShareSteamIdsEnabled = _shareSteamIdsEnabled;
-            _steamNetworkingTransport.ConnectingClientFilter = _connectingClientFilter;
+            _steamSockets.Addressing = _addressing;
+            _steamSockets.RemoteSteamId = _remoteSteamId;
+            _steamSockets.RemoteAddress = _remoteAddress;
+            _steamSockets.ExpectedServerSteamId = _expectedServerSteamId;
+            _steamSockets.IsGameServer = _isGameServer;
+            _steamSockets.SetMaximumConnections(_maximumConnections);
+            _steamSockets.MaximumConnectionsPerSteamId = _maximumConnectionsPerSteamId;
+            _steamSockets.Configuration.Port = _port;
+            _steamSockets.SetBindAddress(_bindAddress);
+            _steamSockets.Configuration.MaximumTransmissionUnit = _maximumTransmissionUnit;
+            _steamSockets.SendRateKilobytesPerSecond = _sendRateKilobytesPerSecond;
+            _steamSockets.IsRelayOnlyEnabled = _isRelayOnlyEnabled;
+            _steamSockets.ShareSteamIdsEnabled = _shareSteamIdsEnabled;
+            _steamSockets.ConnectingClientValidator = _connectingClientValidator;
 
             if (_ticketAuthenticationEnabled)
             {
                 _steamTicketAuthenticator = new() { ClientAdmissionFilter = _clientAdmissionFilter };
-                _steamTicketAuthenticator.Initialize(coreManager, _steamNetworkingTransport);
+                _steamTicketAuthenticator.Initialize(coreManager, _steamSockets);
             }
 
-            return _steamNetworkingTransport;
+            return _steamSockets;
         }
 
         /// <summary>

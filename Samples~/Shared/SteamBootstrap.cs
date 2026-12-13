@@ -43,7 +43,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         /// <remarks>For a game server this is true from initialization; its logon completes a moment later.</remarks>
         public bool IsSteamInitialized { get; private set; }
         /// <summary>
-        /// The local user's Steam ID, or the game server's once its logon completed, or <see cref="SteamNetworkingTransport.UnsetSteamId"/> before.
+        /// The local user's Steam ID, or the game server's once its logon completed, or <see cref="SteamSockets.UnsetSteamId"/> before.
         /// </summary>
         public ulong OwnSteamId { get; private set; }
         /// <summary>

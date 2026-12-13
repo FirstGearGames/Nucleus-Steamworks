@@ -21,7 +21,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.DedicatedServer
     /// and joins one by the fake address it publishes; a fake address can also be typed or pasted.
     /// </summary>
     /// <remarks>
-    /// The transport must be on <see cref="SteamAddressing.FakeIp"/> with <see cref="SteamNetworkingTransport.IsGameServer"/> off, and
+    /// The transport must be on <see cref="SteamAddressing.FakeIp"/> with <see cref="SteamSockets.IsGameServer"/> off, and
     /// ticket authentication on to match the server. A join sets <see cref="SteamTransport.RemoteAddress"/> to the fake address
     /// and starts the client, which Steam's relay carries to the server.
     /// </remarks>

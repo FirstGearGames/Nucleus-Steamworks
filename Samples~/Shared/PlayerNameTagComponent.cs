@@ -29,7 +29,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         public delegate void MembersChangedHandler(ulong memberFlags, MemberChangeDirection memberChangeDirection);
         /// <summary>
         /// The controlling player's Steam ID, written by the server from the link Steam authenticated, or
-        /// <see cref="SteamNetworkingTransport.UnsetSteamId"/> while no player controls the object.
+        /// <see cref="SteamSockets.UnsetSteamId"/> while no player controls the object.
         /// </summary>
         public readonly NetworkMember<ulong> SteamId = new();
 

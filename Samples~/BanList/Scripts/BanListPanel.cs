@@ -234,8 +234,8 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.BanList
             ConnectedPlayer kickedPlayer = null;
             ConnectedPlayer bannedPlayer = null;
             ConnectedPlayer blacklistedPlayer = null;
-            ulong unbannedSteamId = SteamNetworkingTransport.UnsetSteamId;
-            ulong unlistedSteamId = SteamNetworkingTransport.UnsetSteamId;
+            ulong unbannedSteamId = SteamSockets.UnsetSteamId;
+            ulong unlistedSteamId = SteamSockets.UnsetSteamId;
 
             _scrollPosition = GUILayout.BeginScrollView(_scrollPosition);
             SampleGUI.Section($"Players {_connectedPlayers.Count}");
@@ -293,10 +293,10 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.BanList
                 blacklistedPlayer.Connection.Kick(new BanNotice { Reason = BlacklistedReason });
             }
 
-            if (unbannedSteamId is not SteamNetworkingTransport.UnsetSteamId)
+            if (unbannedSteamId is not SteamSockets.UnsetSteamId)
                 _bannedSteamIds.Remove(unbannedSteamId);
 
-            if (unlistedSteamId is not SteamNetworkingTransport.UnsetSteamId)
+            if (unlistedSteamId is not SteamSockets.UnsetSteamId)
             {
                 _blacklistedSteamIds.Remove(unlistedSteamId);
                 WriteBlacklist();

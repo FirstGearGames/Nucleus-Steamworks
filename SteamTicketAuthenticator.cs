@@ -29,7 +29,7 @@ namespace Nucleus.Integrations.Unity.Transports
     /// with that Steam ID as its identity once Steam answers. The host's own client, paired in process, is approved at once. Steam's answers
     /// arrive inside its callback pump and are applied on <see cref="NetworkLoopSteps.LateVariableUpdate"/>. An approving answer also names
     /// the account that owns the game license, which differs from the player's under Family Sharing, and the transport keeps it for
-    /// <see cref="SteamNetworkingTransport.TryGetOwnerSteamId(Connection, out ulong)"/> before the client is approved.
+    /// <see cref="SteamSockets.TryGetLicenseOwnerSteamId(Connection, out ulong)"/> before the client is approved.
     /// </para>
     /// <para>
     /// The <see cref="SteamTransport"/> component makes one when its Ticket Authentication is on. A transport set up from code makes one,
@@ -44,7 +44,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <param name="connection">The client, which may be refused with a reason through <c>ServerManager.DenyClient(connection, notice)</c>.</param>
         /// <param name="steamId">
         /// The Steam ID its link was authenticated as: the player, not the game's owner under Family Sharing, which
-        /// <see cref="SteamNetworkingTransport.TryGetOwnerSteamId(Connection, out ulong)"/> reads once Steam has approved the ticket.
+        /// <see cref="SteamSockets.TryGetLicenseOwnerSteamId(Connection, out ulong)"/> reads once Steam has approved the ticket.
         /// </param>
         /// <returns>True to go on, or false to refuse the client.</returns>
         public delegate bool ClientAdmissionFilterHandler(Connection connection, ulong steamId);
@@ -63,7 +63,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// The transport whose links this authenticator vouches for.
         /// </summary>
-        private SteamNetworkingTransport _steamNetworkingTransport;
+        private SteamSockets _steamSockets;
         /// <summary>
         /// Steam's verdicts on tickets on the player's interface.
         /// </summary>
@@ -121,11 +121,11 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Registers this as the server's authenticator, and starts sending this peer's own ticket whenever its client links up.
         /// </summary>
         /// <param name="coreManager">The engine to register with.</param>
-        /// <param name="steamNetworkingTransport">The transport whose links are vouched for.</param>
-        public void Initialize(CoreManager coreManager, SteamNetworkingTransport steamNetworkingTransport)
+        /// <param name="steamSockets">The transport whose links are vouched for.</param>
+        public void Initialize(CoreManager coreManager, SteamSockets steamSockets)
         {
             _coreManager = coreManager;
-            _steamNetworkingTransport = steamNetworkingTransport;
+            _steamSockets = steamSockets;
 
             coreManager.ServerManager.SetAuthenticator(this);
             coreManager.ServerManager.ClientDisconnecting += ServerManager_OnClientDisconnecting;
@@ -143,14 +143,14 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <inheritdoc/>
         public void OnClientConnecting(Connection connection)
         {
-            if (_steamNetworkingTransport.IsOwnClientConnection(connection))
+            if (_steamSockets.IsOwnClientConnection(connection))
             {
                 _coreManager.ServerManager.ApproveClient(connection, connection.RemoteAddress);
 
                 return;
             }
 
-            if (!ulong.TryParse(connection.RemoteAddress, out ulong steamId) || steamId == SteamNetworkingTransport.UnsetSteamId)
+            if (!ulong.TryParse(connection.RemoteAddress, out ulong steamId) || steamId == SteamSockets.UnsetSteamId)
             {
                 Logger<SteamTicketAuthenticator>.LogWarning($"A client with no Steam ID [{connection.RemoteAddress}] was refused.");
                 _coreManager.ServerManager.DenyClient(connection);
@@ -202,7 +202,7 @@ namespace Nucleus.Integrations.Unity.Transports
             _ownTicketReadyCallback.Dispose();
 
             _coreManager = null;
-            _steamNetworkingTransport = null;
+            _steamSockets = null;
         }
 
         /// <inheritdoc/>
@@ -283,7 +283,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             // Steam reads a ticket from the start of its array, which a pooled one is.
             byte[] ticket = ticketSegment.Offset == 0 ? ticketSegment.Array : ticketSegment.ToArray();
-            bool isGameServer = _steamNetworkingTransport.ServerSocket.IsGameServer;
+            bool isGameServer = _steamSockets.ServerSocket.IsGameServer;
             CSteamID clientSteamId = new(steamId);
 
             EBeginAuthSessionResult beginAuthSessionResult = isGameServer ? SteamGameServer.BeginAuthSession(ticket, ticketSegment.Count, clientSteamId) : SteamUser.BeginAuthSession(ticket, ticketSegment.Count, clientSteamId);
@@ -333,7 +333,7 @@ namespace Nucleus.Integrations.Unity.Transports
                     return;
 
                 // Recorded ahead of the approval, so a handler told the client has authenticated can already ban by the license owner.
-                _steamNetworkingTransport.RecordOwnerSteamId(connection.Id, ticketResponse.m_OwnerSteamID.m_SteamID);
+                _steamSockets.RecordLicenseOwnerSteamId(connection.Id, ticketResponse.m_OwnerSteamID.m_SteamID);
                 _coreManager.ServerManager.ApproveClient(connection, steamId.ToString());
 
                 return;
@@ -390,7 +390,7 @@ namespace Nucleus.Integrations.Unity.Transports
             /* The ticket is bound to the server's identity, so a server handed it cannot replay it to another. Without a Steam link to read
              * that identity from, it stays invalid and the ticket is unbound. */
             SteamNetworkingIdentity serverIdentity = default;
-            _steamNetworkingTransport.ClientSocket?.TryGetServerIdentity(out serverIdentity);
+            _steamSockets.ClientSocket?.TryGetServerIdentity(out serverIdentity);
 
             _ownTicket = SteamUser.GetAuthSessionTicket(_ticketBuffer, MaximumTicketBytes, out uint ticketSize, ref serverIdentity);
 
@@ -433,7 +433,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (_ownTicket == HAuthTicket.Invalid)
                 return;
 
-            if (!SteamSockets.IsShutDown(isGameServer: false))
+            if (!SteamSocketsInterface.IsShutDown(isGameServer: false))
                 SteamUser.CancelAuthTicket(_ownTicket);
 
             _ownTicket = HAuthTicket.Invalid;
@@ -450,7 +450,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             _sessionConnectionsBySteamId.Remove(steamId);
 
-            if (SteamSockets.IsShutDown(_isSessionOnGameServer))
+            if (SteamSocketsInterface.IsShutDown(_isSessionOnGameServer))
                 return;
 
             if (_isSessionOnGameServer)

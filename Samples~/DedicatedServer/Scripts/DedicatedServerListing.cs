@@ -15,7 +15,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.DedicatedServer
     /// </summary>
     /// <remarks>
     /// Needs a <see cref="SteamBootstrap"/> with its game server option on, and a <see cref="SteamTransport"/> on
-    /// <see cref="SteamAddressing.FakeIp"/> with <see cref="SteamNetworkingTransport.IsGameServer"/> on; the transport manager's automatic start
+    /// <see cref="SteamAddressing.FakeIp"/> with <see cref="SteamSockets.IsGameServer"/> on; the transport manager's automatic start
     /// mode starts the server. The fake address goes into the game tags because those reach every browsing client with the server's
     /// entry, so a client needs no second query to learn it.
     /// </remarks>

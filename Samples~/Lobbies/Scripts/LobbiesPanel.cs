@@ -579,7 +579,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
             RefreshLobby();
 
             // The server is already listening, so members may dial it from here on, at the Steam ID the transport reports it is reached at.
-            SteamMatchmaking.SetLobbyGameServer(_lobbySteamId, unGameServerIP: 0, unGameServerPort: 0, new(_steamTransport.SteamNetworkingTransport.ServerSteamId));
+            SteamMatchmaking.SetLobbyGameServer(_lobbySteamId, unGameServerIP: 0, unGameServerPort: 0, new(_steamTransport.SteamSockets.HostedSteamId));
         }
 
         /// <summary>

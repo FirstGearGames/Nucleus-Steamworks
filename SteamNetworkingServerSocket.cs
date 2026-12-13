@@ -14,7 +14,7 @@ using Steamworks;
 namespace Nucleus.Integrations.Unity.Transports
 {
     /// <summary>
-    /// The server side of a <see cref="SteamNetworkingTransport"/>. Listens on this peer's Steam identity and treats every connection Steam
+    /// The server side of a <see cref="SteamSockets"/>. Listens on this peer's Steam identity and treats every connection Steam
     /// hands it as an ordinary Nucleus <see cref="Connection"/>.
     /// </summary>
     public class SteamNetworkingServerSocket : CommonSocket
@@ -161,40 +161,40 @@ namespace Nucleus.Integrations.Unity.Transports
             if (_listenSocket != HSteamListenSocket.Invalid)
                 return GetResultTask(ConnectionStateChangeResult.AlreadyInState);
 
-            SteamNetworkingTransport steamNetworkingTransport = (SteamNetworkingTransport)Transport;
-            IsGameServer = steamNetworkingTransport.IsGameServer;
+            SteamSockets steamSockets = (SteamSockets)Transport;
+            IsGameServer = steamSockets.IsGameServer;
 
-            SteamSockets.InitRelayNetworkAccess(IsGameServer);
-            steamNetworkingTransport.ApplyNetworkConditions();
+            SteamSocketsInterface.InitRelayNetworkAccess(IsGameServer);
+            steamSockets.ApplyNetworkConditions();
 
-            SteamNetworkingConfigValue_t[] listenOptions = SteamSockets.CreateConnectionOptions(steamNetworkingTransport, isServer: true);
+            SteamNetworkingConfigValue_t[] listenOptions = SteamSocketsInterface.CreateConnectionOptions(steamSockets, isServer: true);
 
-            switch (steamNetworkingTransport.Addressing)
+            switch (steamSockets.Addressing)
             {
                 case SteamAddressing.IpAddress:
                 {
-                    Configuration configuration = steamNetworkingTransport.Configuration;
+                    Configuration configuration = steamSockets.Configuration;
 
-                    if (!SteamSockets.TryParseIpAddress(configuration.BindAddress, configuration.Port, out SteamNetworkingIPAddr bindAddress))
+                    if (!SteamSocketsInterface.TryParseIpAddress(configuration.BindAddress, configuration.Port, out SteamNetworkingIPAddr bindAddress))
                     {
                         Logger<SteamNetworkingServerSocket>.LogError($"Bind address [{configuration.BindAddress}] is not an IP address. Leave it empty to listen on every interface.");
 
                         return GetResultTask(ConnectionStateChangeResult.UnspecifiedError);
                     }
 
-                    _listenSocket = SteamSockets.CreateListenSocketIP(IsGameServer, ref bindAddress, listenOptions);
+                    _listenSocket = SteamSocketsInterface.CreateListenSocketIP(IsGameServer, ref bindAddress, listenOptions);
 
                     break;
                 }
                 case SteamAddressing.FakeIp:
-                    _fakeIpResultCallback = SteamSockets.CreateFakeIpResultCallback(IsGameServer, OnFakeIpResult);
+                    _fakeIpResultCallback = SteamSocketsInterface.CreateFakeIpResultCallback(IsGameServer, OnFakeIpResult);
                     RequestFakeIp();
 
-                    _listenSocket = SteamSockets.CreateListenSocketP2PFakeIP(IsGameServer, listenOptions);
+                    _listenSocket = SteamSocketsInterface.CreateListenSocketP2PFakeIP(IsGameServer, listenOptions);
 
                     break;
                 default:
-                    _listenSocket = SteamSockets.CreateListenSocketP2P(IsGameServer, listenOptions);
+                    _listenSocket = SteamSocketsInterface.CreateListenSocketP2P(IsGameServer, listenOptions);
 
                     break;
             }
@@ -208,8 +208,8 @@ namespace Nucleus.Integrations.Unity.Transports
                 return GetResultTask(ConnectionStateChangeResult.UnspecifiedError);
             }
 
-            _pollGroup = SteamSockets.CreatePollGroup(IsGameServer);
-            _connectionStatusChangedCallback = SteamSockets.CreateStatusCallback(IsGameServer, OnConnectionStatusChanged);
+            _pollGroup = SteamSocketsInterface.CreatePollGroup(IsGameServer);
+            _connectionStatusChangedCallback = SteamSocketsInterface.CreateStatusCallback(IsGameServer, OnConnectionStatusChanged);
 
             if (!TryDriveLocalStateTo(Invoker.Server, LocalConnectionState.Connected))
             {
@@ -258,7 +258,7 @@ namespace Nucleus.Integrations.Unity.Transports
                 return;
             }
 
-            if (State is not LocalConnectionState.Connected || outgoingPacket.Receiver is null || !_steamConnectionsByConnection.TryGetValue(outgoingPacket.Receiver, out HSteamNetConnection steamConnection) || SteamSockets.IsShutDown(IsGameServer))
+            if (State is not LocalConnectionState.Connected || outgoingPacket.Receiver is null || !_steamConnectionsByConnection.TryGetValue(outgoingPacket.Receiver, out HSteamNetConnection steamConnection) || SteamSocketsInterface.IsShutDown(IsGameServer))
             {
                 Nucleus.Managers.Transports.TransportManager.PacketFailed(outgoingPacket);
 
@@ -276,7 +276,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             Nucleus.Managers.Transports.TransportManager.PacketFailed(outgoingPacket);
 
-            ((SteamNetworkingTransport)Transport).NotifySendFailed(Invoker.Server, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
+            ((SteamSockets)Transport).NotifySendFailed(Invoker.Server, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
         }
 
         /// <inheritdoc/>
@@ -290,7 +290,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             /* A Steam shut down while the server ran took every link with it, and Steamworks.NET throws on any further call, so the server
              * stops, forgetting its handles, rather than reading from a dead interface. */
-            if (_pollGroup != HSteamNetPollGroup.Invalid && SteamSockets.IsShutDown(IsGameServer))
+            if (_pollGroup != HSteamNetPollGroup.Invalid && SteamSocketsInterface.IsShutDown(IsGameServer))
             {
                 Logger<SteamNetworkingServerSocket>.LogWarning("Steam was shut down while the server was running, so the server stopped. Shut Steam down only after the transport stops.");
 
@@ -305,7 +305,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
                 do
                 {
-                    messageCount = SteamSockets.ReceiveMessagesOnPollGroup(IsGameServer, _pollGroup, _messages);
+                    messageCount = SteamSocketsInterface.ReceiveMessagesOnPollGroup(IsGameServer, _pollGroup, _messages);
 
                     for (int i = 0; i < messageCount; i++)
                     {
@@ -346,7 +346,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </remarks>
         internal bool EnsurePairLocalClient()
         {
-            if (_pairedClientConnection is not null || State is not LocalConnectionState.Connected || Transport is not SteamNetworkingTransport { ClientSocket: { Connection: { } pairedClientConnection } })
+            if (_pairedClientConnection is not null || State is not LocalConnectionState.Connected || Transport is not SteamSockets { ClientSocket: { Connection: { } pairedClientConnection } })
                 return false;
 
             if (IsConnectionCapReached() || !_idBySocketPool.EnsureRent(out uint idBySocket))
@@ -357,7 +357,7 @@ namespace Nucleus.Integrations.Unity.Transports
             }
 
             // The peer's Steam ID is its address, as it is for a client that arrived over Steam.
-            pairedClientConnection.SetRemoteAddress(SteamSockets.GetSteamId(IsGameServer).ToString());
+            pairedClientConnection.SetRemoteAddress(SteamSocketsInterface.GetSteamId(IsGameServer).ToString());
 
             /* Recorded before the peer is announced. Announcing it runs the authentication owed a new peer synchronously, and that is where
              * the engine asks this transport whether the peer is its own client half, and where the reply admitting it is sent. */
@@ -403,8 +403,8 @@ namespace Nucleus.Integrations.Unity.Transports
 
             /* The client socket is told before the departure rather than after, so a handler the departure raises cannot hand this socket
              * another packet for a pairing on its way out. */
-            if (Transport is SteamNetworkingTransport steamNetworkingTransport)
-                steamNetworkingTransport.ClientSocket?.NotifyLocalPairingStopped();
+            if (Transport is SteamSockets steamSockets)
+                steamSockets.ClientSocket?.NotifyLocalPairingStopped();
 
             SetRemoteConnectionStateAsDisconnected(pairedClientConnection);
         }
@@ -471,7 +471,7 @@ namespace Nucleus.Integrations.Unity.Transports
         internal bool TryGetLinkStatus(Connection connection, out SteamLinkStatus linkStatus)
         {
             if (connection is not null && _steamConnectionsByConnection.TryGetValue(connection, out HSteamNetConnection steamConnection))
-                return SteamSockets.TryGetLinkStatus(IsGameServer, steamConnection, out linkStatus);
+                return SteamSocketsInterface.TryGetLinkStatus(IsGameServer, steamConnection, out linkStatus);
 
             linkStatus = default;
 
@@ -493,7 +493,7 @@ namespace Nucleus.Integrations.Unity.Transports
             {
                 Logger<SteamNetworkingServerSocket>.LogWarning($"Steam client [{remoteSteamId}] was refused: [{steamIdCapReason}].");
 
-                SteamSockets.CloseConnection(IsGameServer, steamConnection, steamIdCapReason, isLingerEnabled: false);
+                SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, steamIdCapReason, isLingerEnabled: false);
 
                 return false;
             }
@@ -502,7 +502,7 @@ namespace Nucleus.Integrations.Unity.Transports
             {
                 Logger<SteamNetworkingServerSocket>.LogWarning($"Steam client [{remoteSteamId}] was refused: the server is full or has no id to give it.");
 
-                SteamSockets.CloseConnection(IsGameServer, steamConnection, FullReason, isLingerEnabled: false);
+                SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, FullReason, isLingerEnabled: false);
 
                 return false;
             }
@@ -515,7 +515,7 @@ namespace Nucleus.Integrations.Unity.Transports
             _steamConnectionsByConnection[connection] = steamConnection;
 
             // Moved into the poll group only now, so nothing it sends is read before the engine knows it.
-            SteamSockets.SetConnectionPollGroup(IsGameServer, steamConnection, _pollGroup);
+            SteamSocketsInterface.SetConnectionPollGroup(IsGameServer, steamConnection, _pollGroup);
 
             _pendingClientEvents.Enqueue(new(connection, idBySocket, hasJoined: true));
 
@@ -538,7 +538,7 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <summary>
-        /// Returns whether a connected client is refused by <see cref="SteamNetworkingTransport.MaximumConnectionsPerSteamId"/>, and why.
+        /// Returns whether a connected client is refused by <see cref="SteamSockets.MaximumConnectionsPerSteamId"/>, and why.
         /// </summary>
         /// <param name="connectionInfo">Steam's description of the client's connection, once it has connected.</param>
         /// <param name="refusalReason">Why the client is refused, as its own close log reads, or <see langword="null"/>.</param>
@@ -551,12 +551,12 @@ namespace Nucleus.Integrations.Unity.Transports
         {
             refusalReason = null;
 
-            if (((SteamNetworkingTransport)Transport).MaximumConnectionsPerSteamId is SteamNetworkingTransport.UnsetMaximumConnectionsPerSteamId)
+            if (((SteamSockets)Transport).MaximumConnectionsPerSteamId is SteamSockets.UnsetMaximumConnectionsPerSteamId)
                 return false;
 
             ulong steamId = connectionInfo.m_identityRemote.GetSteamID64();
 
-            if (steamId == SteamNetworkingTransport.UnsetSteamId || (connectionInfo.m_nFlags & Constants.k_nSteamNetworkConnectionInfoFlags_Unauthenticated) != 0)
+            if (steamId == SteamSockets.UnsetSteamId || (connectionInfo.m_nFlags & Constants.k_nSteamNetworkConnectionInfoFlags_Unauthenticated) != 0)
                 refusalReason = UnauthenticatedSteamIdReason;
             else if (IsSteamIdCapReached(steamId))
                 refusalReason = SteamIdCapReason;
@@ -566,7 +566,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
         /// <summary>
         /// Returns whether a Steam account already holds as many connections as
-        /// <see cref="SteamNetworkingTransport.MaximumConnectionsPerSteamId"/> allows.
+        /// <see cref="SteamSockets.MaximumConnectionsPerSteamId"/> allows.
         /// </summary>
         /// <param name="steamId">The account's Steam ID, as Steam reported it for the link asking to connect.</param>
         /// <returns>True when one more connection from the account would pass the cap.</returns>
@@ -576,9 +576,9 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </remarks>
         private bool IsSteamIdCapReached(ulong steamId)
         {
-            uint maximumConnectionsPerSteamId = ((SteamNetworkingTransport)Transport).MaximumConnectionsPerSteamId;
+            uint maximumConnectionsPerSteamId = ((SteamSockets)Transport).MaximumConnectionsPerSteamId;
 
-            if (maximumConnectionsPerSteamId is SteamNetworkingTransport.UnsetMaximumConnectionsPerSteamId)
+            if (maximumConnectionsPerSteamId is SteamSockets.UnsetMaximumConnectionsPerSteamId)
                 return false;
 
             uint heldConnectionCount = 0;
@@ -617,8 +617,8 @@ namespace Nucleus.Integrations.Unity.Transports
             // Steam posts no callback for a connection this side closes, so the departure is queued here.
             ForgetAndQueueDeparture(steamConnection, connection);
 
-            if (!SteamSockets.IsShutDown(IsGameServer))
-                SteamSockets.CloseConnection(IsGameServer, steamConnection, DisconnectedReason, isLingerEnabled);
+            if (!SteamSocketsInterface.IsShutDown(IsGameServer))
+                SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, DisconnectedReason, isLingerEnabled);
 
             return GetResultTask(ConnectionStateChangeResult.Success);
         }
@@ -632,10 +632,10 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </remarks>
         private void RequestFakeIp()
         {
-            if (SteamSockets.BeginAsyncRequestFakeIP(IsGameServer))
+            if (SteamSocketsInterface.BeginAsyncRequestFakeIP(IsGameServer))
                 return;
 
-            SteamSockets.GetFakeIP(IsGameServer, out SteamNetworkingFakeIPResult_t fakeIpResult);
+            SteamSocketsInterface.GetFakeIP(IsGameServer, out SteamNetworkingFakeIPResult_t fakeIpResult);
 
             // A request the game made itself, as a game server must before it logs on, may still be on its way; its grant comes through the callback.
             if (fakeIpResult.m_eResult is not EResult.k_EResultBusy)
@@ -648,7 +648,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <param name="fakeIpResult">Steam's answer.</param>
         private void OnFakeIpResult(SteamNetworkingFakeIPResult_t fakeIpResult)
         {
-            SteamNetworkingTransport steamNetworkingTransport = (SteamNetworkingTransport)Transport;
+            SteamSockets steamSockets = (SteamSockets)Transport;
 
             if (fakeIpResult.m_eResult is not EResult.k_EResultOK)
             {
@@ -657,9 +657,9 @@ namespace Nucleus.Integrations.Unity.Transports
                 return;
             }
 
-            steamNetworkingTransport.ServerFakeAddress = SteamSockets.FormatFakeAddress(in fakeIpResult);
+            steamSockets.HostedFakeAddress = SteamSocketsInterface.FormatFakeAddress(in fakeIpResult);
 
-            Logger<SteamNetworkingServerSocket>.LogInformation($"Steam granted this server the fake IP address [{steamNetworkingTransport.ServerFakeAddress}].");
+            Logger<SteamNetworkingServerSocket>.LogInformation($"Steam granted this server the fake IP address [{steamSockets.HostedFakeAddress}].");
         }
 
         /// <summary>
@@ -679,7 +679,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
                     if (IsConnectionCapReached())
                     {
-                        SteamSockets.CloseConnection(IsGameServer, steamConnection, FullReason, isLingerEnabled: false);
+                        SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, FullReason, isLingerEnabled: false);
 
                         return;
                     }
@@ -687,30 +687,30 @@ namespace Nucleus.Integrations.Unity.Transports
                     // Counted now so a newcomer past its account's cap costs no handshake; whether Steam authenticated it is judged once it has connected.
                     if (IsSteamIdCapReached(statusChanged.m_info.m_identityRemote.GetSteamID64()))
                     {
-                        SteamSockets.CloseConnection(IsGameServer, steamConnection, SteamIdCapReason, isLingerEnabled: false);
+                        SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, SteamIdCapReason, isLingerEnabled: false);
 
                         return;
                     }
 
-                    if (!((SteamNetworkingTransport)Transport).IsConnectingClientAllowed(statusChanged.m_info.m_identityRemote.GetSteamID64()))
+                    if (!((SteamSockets)Transport).IsConnectingClientAllowed(statusChanged.m_info.m_identityRemote.GetSteamID64()))
                     {
-                        SteamSockets.CloseConnection(IsGameServer, steamConnection, RefusedReason, isLingerEnabled: false);
+                        SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, RefusedReason, isLingerEnabled: false);
 
                         return;
                     }
 
-                    EResult acceptResult = SteamSockets.AcceptConnection(IsGameServer, steamConnection);
+                    EResult acceptResult = SteamSocketsInterface.AcceptConnection(IsGameServer, steamConnection);
 
                     if (acceptResult is EResult.k_EResultOK)
                     {
-                        SteamSockets.ConfigureLanes(IsGameServer, steamConnection, _sendBuffers.LanePriorities, _sendBuffers.LaneWeights);
+                        SteamSocketsInterface.ConfigureLanes(IsGameServer, steamConnection, _sendBuffers.LanePriorities, _sendBuffers.LaneWeights);
 
                         return;
                     }
 
                     Logger<SteamNetworkingServerSocket>.LogError($"Steam could not accept a connection: [{acceptResult}].");
 
-                    SteamSockets.CloseConnection(IsGameServer, steamConnection, RefusedReason, isLingerEnabled: false);
+                    SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, RefusedReason, isLingerEnabled: false);
 
                     return;
                 case ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connected:
@@ -725,13 +725,13 @@ namespace Nucleus.Integrations.Unity.Transports
                     if (statusChanged.m_info.m_hListenSocket != _listenSocket)
                         return;
 
-                    SteamSockets.LogClosed(in statusChanged.m_info, $"The link to Steam client [{statusChanged.m_info.m_identityRemote.GetSteamID64()}]");
+                    SteamSocketsInterface.LogClosed(in statusChanged.m_info, $"The link to Steam client [{statusChanged.m_info.m_identityRemote.GetSteamID64()}]");
 
                     // Steam keeps a closed connection's handle until it is closed here too.
                     if (_connectionsBySteamConnection.TryGetValue(steamConnection, out Connection connection))
                         ForgetAndQueueDeparture(steamConnection, connection);
 
-                    SteamSockets.CloseConnection(IsGameServer, steamConnection, reason: null, isLingerEnabled: false);
+                    SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, reason: null, isLingerEnabled: false);
 
                     return;
             }
@@ -805,8 +805,8 @@ namespace Nucleus.Integrations.Unity.Transports
                 _connectionsBySteamConnection.Remove(steamConnection);
                 _steamConnectionsByConnection.Remove(connection);
 
-                if (!SteamSockets.IsShutDown(IsGameServer))
-                    SteamSockets.CloseConnection(IsGameServer, steamConnection, RefusedReason, isLingerEnabled: false);
+                if (!SteamSocketsInterface.IsShutDown(IsGameServer))
+                    SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, RefusedReason, isLingerEnabled: false);
             }
 
             _idBySocketPool.ReturnUnsafe(idBySocket);
@@ -835,12 +835,12 @@ namespace Nucleus.Integrations.Unity.Transports
                 return;
 
             List<Connection> departingConnections = ListPool<Connection>.Rent();
-            bool isShutDown = SteamSockets.IsShutDown(IsGameServer);
+            bool isShutDown = SteamSocketsInterface.IsShutDown(IsGameServer);
 
             foreach (KeyValuePair<HSteamNetConnection, Connection> connectionKeyValuePair in _connectionsBySteamConnection)
             {
                 if (!isShutDown)
-                    SteamSockets.CloseConnection(IsGameServer, connectionKeyValuePair.Key, StoppedReason, isLingerEnabled: false);
+                    SteamSocketsInterface.CloseConnection(IsGameServer, connectionKeyValuePair.Key, StoppedReason, isLingerEnabled: false);
 
                 departingConnections.Add(connectionKeyValuePair.Value);
             }
@@ -865,16 +865,16 @@ namespace Nucleus.Integrations.Unity.Transports
             _fakeIpResultCallback?.Dispose();
             _fakeIpResultCallback = null;
 
-            if (Transport is SteamNetworkingTransport steamNetworkingTransport)
-                steamNetworkingTransport.ServerFakeAddress = null;
+            if (Transport is SteamSockets steamSockets)
+                steamSockets.HostedFakeAddress = null;
 
-            if (!SteamSockets.IsShutDown(IsGameServer))
+            if (!SteamSocketsInterface.IsShutDown(IsGameServer))
             {
                 if (_pollGroup != HSteamNetPollGroup.Invalid)
-                    SteamSockets.DestroyPollGroup(IsGameServer, _pollGroup);
+                    SteamSocketsInterface.DestroyPollGroup(IsGameServer, _pollGroup);
 
                 if (_listenSocket != HSteamListenSocket.Invalid)
-                    SteamSockets.CloseListenSocket(IsGameServer, _listenSocket);
+                    SteamSocketsInterface.CloseListenSocket(IsGameServer, _listenSocket);
             }
 
             _pollGroup = HSteamNetPollGroup.Invalid;

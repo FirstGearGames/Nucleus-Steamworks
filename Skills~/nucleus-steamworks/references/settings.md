@@ -2,7 +2,7 @@
 
 ## SteamTransport component (Unity, `Nucleus.Integrations.Unity.Transports`)
 
-Values are copied into the engine `SteamNetworkingTransport` each time the `UnityTransportManager` adds it: at the first start, and at the next start after `ShutdownAll()`, which removes it. An inspector edit made while playing applies then. Set from code, `RemoteSteamId`, `RemoteAddress`, `ExpectedServerSteamId`, `ConnectingClientFilter` and `ClientAdmissionFilter` also write through to the transport already added.
+Values are copied into the engine `SteamSockets` each time the `UnityTransportManager` adds it: at the first start, and at the next start after `ShutdownAll()`, which removes it. An inspector edit made while playing applies then. Set from code, `RemoteSteamId`, `RemoteAddress`, `ExpectedServerSteamId`, `ConnectingClientValidator` and `ClientAdmissionFilter` also write through to the transport already added.
 
 | Inspector field (serialized field) | Engine member | Default | Meaning |
 |---|---|---|---|
@@ -21,25 +21,25 @@ Values are copied into the engine `SteamNetworkingTransport` each time the `Unit
 | Ticket Authentication Enabled (`_ticketAuthenticationEnabled`) | makes a `SteamTicketAuthenticator` | `false` | Admits a client only once Steam confirms its auth session ticket: the account owns the game and is not banned. Server and clients both need it on. |
 | Share Steam Ids Enabled (`_shareSteamIdsEnabled`) | `ShareSteamIdsEnabled` | `false` | The server tells every client the Steam ID of every other client. Only the server's value counts. |
 
-Script members on the component: `SteamNetworkingTransport` (the engine transport, `null` until it is added), `ConnectingClientFilter` (`SteamNetworkingTransport.ConnectingClientFilterHandler`, `bool (ulong steamId)`), `ClientAdmissionFilter` (`SteamTicketAuthenticator.ClientAdmissionFilterHandler`, `bool (Connection connection, ulong steamId)`, used only while Ticket Authentication is on), and the start failure texts `SteamworksMissingText` and `SteamworksDisabledText`.
+Script members on the component: `SteamSockets` (the engine transport, `null` until it is added), `ConnectingClientValidator` (`SteamSockets.ConnectingClientValidatorHandler`, `bool (ulong steamId)`), `ClientAdmissionFilter` (`SteamTicketAuthenticator.ClientAdmissionFilterHandler`, `bool (Connection connection, ulong steamId)`, used only while Ticket Authentication is on), and the start failure texts `SteamworksMissingText` and `SteamworksDisabledText`.
 
-## SteamNetworkingTransport (engine, `Nucleus.Integrations.Unity.Transports`)
+## SteamSockets (engine, `Nucleus.Integrations.Unity.Transports`)
 
 Members with no inspector field:
 
 | Member | Default | Meaning |
 |---|---|---|
 | `ConnectTimeoutMilliseconds` | `0` | The longest a client waits for Steam to open its link. 0 waits on Steam's own connect timeout, 10 seconds. No effect on a host's own client. |
-| `ConnectingClientFilter` | `null` | Asked for every client before the engine hears of it; false refuses it. Runs on the main thread inside Steam's callback pump. A handler that throws refuses the client. |
-| `ServerSteamId` | `UnsetSteamId` | Read only. The Steam ID this peer's running server is reached at under Steam ID. |
-| `ServerFakeAddress` | `null` | Read only. The fake IP address and port Steam granted this server under Fake IP. It stays with the process across server restarts. |
+| `ConnectingClientValidator` | `null` | Asked for every client before the engine hears of it; false refuses it. Runs on the main thread inside Steam's callback pump. A handler that throws refuses the client. |
+| `HostedSteamId` | `UnsetSteamId` | Read only. The Steam ID this peer's running server is reached at under Steam ID. |
+| `HostedFakeAddress` | `null` | Read only. The fake IP address and port Steam granted this server under Fake IP. It stays with the process across server restarts. |
 | `UnsetSteamId` | `0` | The Steam ID that names no account. |
 
 Methods and events:
 
 - `TryGetSteamId(uint connectionId, out ulong steamId)` and `TryGetSteamId(Connection connection, out ulong steamId)` read a client's Steam ID. True on a server for every authenticated client, and on a client for itself, or for every client while the server has `ShareSteamIdsEnabled` on.
-- `TryGetConnection(ulong steamId, out Connection connection)` finds this peer's Connection for a Steam ID.
-- `TryGetOwnerSteamId(uint connectionId, out ulong ownerSteamId)` and `TryGetOwnerSteamId(Connection connection, out ulong ownerSteamId)` read the account that owns the game license a client plays on: its own Steam ID, or under Family Sharing the lender's. True on a server running ticket authentication, for each client Steam approved a ticket for, from `ServerManager.ClientAuthenticated` on; the host's own client has none.
+- `TryGetConnectionBySteamId(ulong steamId, out Connection connection)` finds this peer's Connection for a Steam ID.
+- `TryGetLicenseOwnerSteamId(uint connectionId, out ulong licenseOwnerSteamId)` and `TryGetLicenseOwnerSteamId(Connection connection, out ulong licenseOwnerSteamId)` read the account that owns the game license a client plays on: its own Steam ID, or under Family Sharing the lender's. True on a server running ticket authentication, for each client Steam approved a ticket for, from `ServerManager.ClientAuthenticated` on; the host's own client has none.
 - `SteamIdChanged`, `(uint connectionId, ulong steamId)`, is raised on the main thread when this peer learns a client's Steam ID, or with `UnsetSteamId` when the client leaves. It is not raised for the IDs dropped when a session ends.
 - `SendFailed`, `(Invoker invoker, Connection connection, Channel channel, EResult result)`, is raised on the main thread when Steam refuses a packet. The packet is dropped whatever a handler does. `k_EResultLimitExceeded` means Steam's queue for that connection is full; `k_EResultNoConnection` and `k_EResultInvalidState` mean the connection has closed or is not open yet.
 - `TryGetLinkStatus(Connection connection, out SteamLinkStatus linkStatus)` reads Steam's live status of a link. `SteamLinkStatus` holds `PingMilliseconds`, `LocalQuality`, `RemoteQuality`, `OutBytesPerSecond`, `InBytesPerSecond`, `SendRateBytesPerSecond`, `PendingReliableBytes`, `PendingUnreliableBytes` and `SentUnacknowledgedReliableBytes`. False for a host's own client.
@@ -53,7 +53,7 @@ Methods and events:
 | Directory Port (`_directoryPort`) | `47778` (`NetworkHostMigration.DefaultDirectoryPort`) | The port the directory listens on. |
 | Hosted Address (`_hostedAddress`) | empty | The address other peers reach this peer at when it hosts by IP address. Empty uses the bind address, or this machine's own IPv4 address, which reaches only the same network. Read when the transport is added. Used only under IP Address. |
 
-Script members: `HostedAddress`, plus those of `NetworkHostMigration`: `Migration`, `SessionId`, `DirectoryAddress`, `DirectoryPort`, `StartHostingSessionAsync()`, `JoinSessionAsync(ulong sessionId)` and `TrySurrenderHostingSession()`.
+Script members: `HostedAddress`, plus those of `NetworkHostMigration`: `Migration`, `SessionId`, `DirectoryAddress`, `DirectoryPort`, `StartHostingAsync()`, `JoinAsync(ulong sessionId)` and `TrySurrenderHosting()`.
 
 ## SteamLinkProbe component (`Diagnostics`)
 
@@ -71,5 +71,5 @@ Read only when the game calls `ApplyCommandLineArguments()` on the transport.
 | Flag | Constant | Sets |
 |---|---|---|
 | `-port` | `Transport.PortArgument` | `Configuration.Port` |
-| `-address` | `SteamNetworkingTransport.AddressArgument` | `RemoteAddress` |
-| `-steamid` | `SteamNetworkingTransport.SteamIdArgument` | `RemoteSteamId`; a value that is not a Steam ID logs an error |
+| `-address` | `SteamSockets.AddressArgument` | `RemoteAddress` |
+| `-steamid` | `SteamSockets.SteamIdArgument` | `RemoteSteamId`; a value that is not a Steam ID logs an error |

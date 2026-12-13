@@ -149,8 +149,8 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
-            SteamNetworkingTransport clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
+            SteamSockets serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
+            SteamSockets clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
 
             SteamTicketAuthenticator serverAuthenticator = new();
             serverAuthenticator.Initialize(serverTransport.CoreManager, serverTransport);
@@ -188,7 +188,7 @@ namespace Nucleus.Integrations.Unity.Tests
         public IEnumerator TicketAuthentication_ClientRefusedByTheAdmissionFilter_IsNeverAdmitted()
         {
             ulong ownSteamId = SteamUser.GetSteamID().m_SteamID;
-            ulong askedSteamId = SteamNetworkingTransport.UnsetSteamId;
+            ulong askedSteamId = SteamSockets.UnsetSteamId;
             ushort port = ProbeFreeUdpPort();
 
             bool FilterClient(Connection connection, ulong steamId)
@@ -204,8 +204,8 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
-            SteamNetworkingTransport clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
+            SteamSockets serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
+            SteamSockets clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
 
             SteamTicketAuthenticator serverAuthenticator = new() { ClientAdmissionFilter = FilterClient };
             serverAuthenticator.Initialize(serverTransport.CoreManager, serverTransport);
@@ -219,7 +219,7 @@ namespace Nucleus.Integrations.Unity.Tests
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
             yield return WaitForTask(clientTransportManager.StartClientAsync());
-            yield return WaitUntil(() => askedSteamId != SteamNetworkingTransport.UnsetSteamId && serverTransportManagerCore.ActiveConnections.Count == 0, MaximumWaitSeconds);
+            yield return WaitUntil(() => askedSteamId != SteamSockets.UnsetSteamId && serverTransportManagerCore.ActiveConnections.Count == 0, MaximumWaitSeconds);
             yield return new WaitForSecondsRealtime(1f);
 
             LogAssert.ignoreFailingMessages = false;
@@ -244,11 +244,11 @@ namespace Nucleus.Integrations.Unity.Tests
         public IEnumerator TicketAuthentication_RecordsTheLicenseOwner_BeforeTheClientIsAnnounced()
         {
             ulong ownSteamId = SteamUser.GetSteamID().m_SteamID;
-            ulong ownerSteamIdWhenAnnounced = SteamNetworkingTransport.UnsetSteamId;
+            ulong ownerSteamIdWhenAnnounced = SteamSockets.UnsetSteamId;
             ushort port = ProbeFreeUdpPort();
-            SteamNetworkingTransport serverTransport = null;
+            SteamSockets serverTransport = null;
 
-            void OnClientAuthenticated(Connection connection) => serverTransport.TryGetOwnerSteamId(connection, out ownerSteamIdWhenAnnounced);
+            void OnClientAuthenticated(Connection connection) => serverTransport.TryGetLicenseOwnerSteamId(connection, out ownerSteamIdWhenAnnounced);
 
             UnityTransportManager serverTransportManager = CreatePeer("SteamGameServer", string.Empty);
             UnityTransportManager clientTransportManager = CreatePeer("SteamClient", $"127.0.0.1:{port}");
@@ -260,7 +260,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
             serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
-            SteamNetworkingTransport clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
+            SteamSockets clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
 
             SteamTicketAuthenticator serverAuthenticator = new();
             serverAuthenticator.Initialize(serverTransport.CoreManager, serverTransport);
@@ -287,9 +287,9 @@ namespace Nucleus.Integrations.Unity.Tests
             uint remoteClientConnectionId = remoteClientConnection.Id;
 
             Assert.AreEqual(ownSteamId, ownerSteamIdWhenAnnounced, "The license owner could not be read when the client was announced.");
-            Assert.IsTrue(serverTransport.TryGetOwnerSteamId(remoteClientConnection, out ulong ownerSteamId), "The game server holds no license owner for its client.");
-            Assert.AreEqual(ownSteamId, ownerSteamId, "The license owner of an account that owns the game is not its own Steam ID.");
-            Assert.IsTrue(serverTransport.TryGetOwnerSteamId(remoteClientConnectionId, out ulong ownerSteamIdById) && ownerSteamIdById == ownSteamId, "The license owner could not be read by connection id.");
+            Assert.IsTrue(serverTransport.TryGetLicenseOwnerSteamId(remoteClientConnection, out ulong licenseOwnerSteamId), "The game server holds no license owner for its client.");
+            Assert.AreEqual(ownSteamId, licenseOwnerSteamId, "The license owner of an account that owns the game is not its own Steam ID.");
+            Assert.IsTrue(serverTransport.TryGetLicenseOwnerSteamId(remoteClientConnectionId, out ulong ownerSteamIdById) && ownerSteamIdById == ownSteamId, "The license owner could not be read by connection id.");
 
             int serverReceivedValue = -1;
             int clientReceivedValue = -1;
@@ -314,7 +314,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(clientTransport.DisconnectLocalConnectionAsync(Invoker.Client));
             yield return WaitUntil(() => serverTransportManagerCore.ActiveConnections.Count == 0, MaximumWaitSeconds);
             Assert.AreEqual(0, serverTransportManagerCore.ActiveConnections.Count, "The game server still held the client after it left.");
-            Assert.IsFalse(serverTransport.TryGetOwnerSteamId(remoteClientConnectionId, out ulong _), "The license owner outlived the client it was recorded for.");
+            Assert.IsFalse(serverTransport.TryGetLicenseOwnerSteamId(remoteClientConnectionId, out ulong _), "The license owner outlived the client it was recorded for.");
 
             serverCoreManager.ServerManager.ClientAuthenticated -= OnClientAuthenticated;
             serverAuthenticator.Deinitialize();
@@ -336,16 +336,16 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.FakeIp, ProbeFreeUdpPort());
-            SteamNetworkingTransport clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.FakeIp, ProbeFreeUdpPort());
+            SteamSockets serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.FakeIp, ProbeFreeUdpPort());
+            SteamSockets clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.FakeIp, ProbeFreeUdpPort());
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
-            yield return WaitUntil(() => serverTransport.ServerFakeAddress is not null, FakeIpWaitSeconds);
+            yield return WaitUntil(() => serverTransport.HostedFakeAddress is not null, FakeIpWaitSeconds);
 
-            if (serverTransport.ServerFakeAddress is null)
+            if (serverTransport.HostedFakeAddress is null)
                 Assert.Inconclusive("Steam granted the game server no fake IP address in time, so the client had nowhere to connect.");
 
-            clientTransport.RemoteAddress = serverTransport.ServerFakeAddress;
+            clientTransport.RemoteAddress = serverTransport.HostedFakeAddress;
 
             TransportManager serverTransportManagerCore = serverTransport.CoreManager.TransportManager;
             TransportManager clientTransportManagerCore = clientTransport.CoreManager.TransportManager;
@@ -361,7 +361,7 @@ namespace Nucleus.Integrations.Unity.Tests
 
             yield return WaitForTask(clientTransportManager.StartClientAsync());
             yield return WaitUntil(() => IsClientAuthenticated(clientTransportManagerCore) && serverTransportManagerCore.ActiveConnections.Count == 1, MaximumWaitSeconds);
-            Assert.IsTrue(IsClientAuthenticated(clientTransportManagerCore), $"The client never reached the game server at its fake IP address [{serverTransport.ServerFakeAddress}].");
+            Assert.IsTrue(IsClientAuthenticated(clientTransportManagerCore), $"The client never reached the game server at its fake IP address [{serverTransport.HostedFakeAddress}].");
 
             clientTransportManagerCore.TryGetServerConnection(out Connection serverConnection);
             serverConnection.SendMessage(Channel.Reliable, new SteamProbeMessage { Value = 31 });
@@ -390,16 +390,16 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.FakeIp, ProbeFreeUdpPort());
-            SteamNetworkingTransport clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.FakeIp, ProbeFreeUdpPort());
+            SteamSockets serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.FakeIp, ProbeFreeUdpPort());
+            SteamSockets clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.FakeIp, ProbeFreeUdpPort());
 
             SteamSessionHost hostingSessionHost = new(serverTransport);
             Task<SessionHostResult> hostingTask = hostingSessionHost.StartHostingAsync(timeoutMilliseconds: (uint)(FakeIpWaitSeconds * 1_000f));
 
             yield return WaitUntil(() => hostingTask.IsCompleted, FakeIpWaitSeconds);
             Assert.AreEqual(SessionHostResult.Success, hostingTask.Result, "The new host could not start hosting under fake IP.");
-            Assert.IsNotNull(serverTransport.ServerFakeAddress, "Steam granted the new host no fake IP address.");
-            Assert.AreEqual(serverTransport.ServerFakeAddress, hostingSessionHost.HostedCredential, "The new host did not name its fake IP address as where it is hosted.");
+            Assert.IsNotNull(serverTransport.HostedFakeAddress, "Steam granted the new host no fake IP address.");
+            Assert.AreEqual(serverTransport.HostedFakeAddress, hostingSessionHost.HostedCredential, "The new host did not name its fake IP address as where it is hosted.");
             Assert.AreEqual(SteamSessionHost.IpAddressAdapterTag, hostingSessionHost.AdapterTag, "A fake IP address was not filed with IP addresses.");
 
             SteamSessionHost joiningSessionHost = new(clientTransport);
@@ -435,22 +435,22 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, addressing, ProbeFreeUdpPort());
-            SteamNetworkingTransport clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, addressing, ProbeFreeUdpPort());
+            SteamSockets serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, addressing, ProbeFreeUdpPort());
+            SteamSockets clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, addressing, ProbeFreeUdpPort());
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
 
-            clientTransport.RemoteSteamId = serverTransport.ServerSteamId;
+            clientTransport.RemoteSteamId = serverTransport.HostedSteamId;
 
             // A fake IP link dials the address Steam grants the server instead, once it has.
             if (addressing is SteamAddressing.FakeIp)
             {
-                yield return WaitUntil(() => serverTransport.ServerFakeAddress is not null, FakeIpWaitSeconds);
+                yield return WaitUntil(() => serverTransport.HostedFakeAddress is not null, FakeIpWaitSeconds);
 
-                if (serverTransport.ServerFakeAddress is null)
+                if (serverTransport.HostedFakeAddress is null)
                     Assert.Inconclusive("Steam granted the game server no fake IP address in time, so the client had nowhere to connect.");
 
-                clientTransport.RemoteAddress = serverTransport.ServerFakeAddress;
+                clientTransport.RemoteAddress = serverTransport.HostedFakeAddress;
             }
 
             TransportManager serverTransportManagerCore = serverTransport.CoreManager.TransportManager;
@@ -485,7 +485,7 @@ namespace Nucleus.Integrations.Unity.Tests
 
             Assert.AreEqual(Constants.k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Disable, GetIceSetting(isGameServer: true, ESteamNetworkingConfigScope.k_ESteamNetworkingConfig_ListenSocket, listenSocket.m_HSteamListenSocket), $"The game server's listen socket lets Steam share ICE candidates by [{addressing}].");
             Assert.AreEqual(Constants.k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Disable, GetIceSetting(isGameServer: false, ESteamNetworkingConfigScope.k_ESteamNetworkingConfig_Connection, clientSteamConnection.m_HSteamNetConnection), $"The client's link lets Steam share ICE candidates by [{addressing}].");
-            Assert.IsTrue(new SteamNetworkingTransport().IsRelayOnlyEnabled, "A transport set up from code allows direct connections by default.");
+            Assert.IsTrue(new SteamSockets().IsRelayOnlyEnabled, "A transport set up from code allows direct connections by default.");
         }
 
         /// <summary>
@@ -512,8 +512,8 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
-            SteamNetworkingTransport clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
+            SteamSockets serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
+            SteamSockets clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
 
             SteamTicketAuthenticator serverAuthenticator = new();
             serverAuthenticator.Initialize(serverTransport.CoreManager, serverTransport);
@@ -562,7 +562,7 @@ namespace Nucleus.Integrations.Unity.Tests
         }
 
         /// <summary>
-        /// A client dialling by IP with <see cref="SteamNetworkingTransport.ExpectedServerSteamId"/> naming the server it expects refuses a
+        /// A client dialling by IP with <see cref="SteamSockets.ExpectedServerSteamId"/> naming the server it expects refuses a
         /// server Steam authenticated as anyone else, so an address that has changed hands, or anyone on the path, cannot pass for that server.
         /// </summary>
         /// <returns>The coroutine driving the case.</returns>
@@ -582,8 +582,8 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
-            SteamNetworkingTransport clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
+            SteamSockets serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
+            SteamSockets clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
             clientTransport.ExpectedServerSteamId = expectedSteamId;
 
             TransportManager serverTransportManagerCore = serverTransport.CoreManager.TransportManager;
@@ -591,7 +591,7 @@ namespace Nucleus.Integrations.Unity.Tests
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
 
-            ulong serverSteamId = serverTransport.ServerSteamId;
+            ulong serverSteamId = serverTransport.HostedSteamId;
 
             Assert.AreNotEqual(expectedSteamId, serverSteamId, "The game server is the account the client expects, so the case proves nothing.");
 
@@ -608,7 +608,7 @@ namespace Nucleus.Integrations.Unity.Tests
         }
 
         /// <summary>
-        /// A client dialling by IP with <see cref="SteamNetworkingTransport.ExpectedServerSteamId"/> naming the server it reaches is admitted,
+        /// A client dialling by IP with <see cref="SteamSockets.ExpectedServerSteamId"/> naming the server it reaches is admitted,
         /// so the check refuses only a server that is not the one expected.
         /// </summary>
         /// <returns>The coroutine driving the case.</returns>
@@ -626,13 +626,13 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
-            SteamNetworkingTransport clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
+            SteamSockets serverTransport = ConfigureTransport(serverTransportManager, isGameServer: true, SteamAddressing.IpAddress, port);
+            SteamSockets clientTransport = ConfigureTransport(clientTransportManager, isGameServer: false, SteamAddressing.IpAddress, port);
             TransportManager clientTransportManagerCore = clientTransport.CoreManager.TransportManager;
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
 
-            clientTransport.ExpectedServerSteamId = serverTransport.ServerSteamId;
+            clientTransport.ExpectedServerSteamId = serverTransport.HostedSteamId;
 
             yield return WaitForTask(clientTransportManager.StartClientAsync());
             yield return WaitUntil(() => IsClientAuthenticated(clientTransportManagerCore), AdmissionWaitSeconds);
@@ -665,14 +665,14 @@ namespace Nucleus.Integrations.Unity.Tests
         /// <param name="addressing">How it is addressed.</param>
         /// <param name="port">The port its server listens on under IP addressing.</param>
         /// <returns>The transport.</returns>
-        private static SteamNetworkingTransport ConfigureTransport(UnityTransportManager unityTransportManager, bool isGameServer, SteamAddressing addressing, ushort port)
+        private static SteamSockets ConfigureTransport(UnityTransportManager unityTransportManager, bool isGameServer, SteamAddressing addressing, ushort port)
         {
-            SteamNetworkingTransport steamNetworkingTransport = (SteamNetworkingTransport)unityTransportManager.GetComponent<UnityCoreManager>().CoreManager.TransportManager.Transports[0];
-            steamNetworkingTransport.IsGameServer = isGameServer;
-            steamNetworkingTransport.Addressing = addressing;
-            steamNetworkingTransport.Configuration.Port = port;
+            SteamSockets steamSockets = (SteamSockets)unityTransportManager.GetComponent<UnityCoreManager>().CoreManager.TransportManager.Transports[0];
+            steamSockets.IsGameServer = isGameServer;
+            steamSockets.Addressing = addressing;
+            steamSockets.Configuration.Port = port;
 
-            return steamNetworkingTransport;
+            return steamSockets;
         }
 
         /// <summary>

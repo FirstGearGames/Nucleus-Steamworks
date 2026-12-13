@@ -18,21 +18,21 @@ namespace Nucleus.Integrations.Unity.Transports
     /// a handover.
     /// </summary>
     /// <remarks>
-    /// Plain .NET over Steamworks.NET with nothing from a game engine, so it works anywhere a <see cref="SteamNetworkingTransport"/> does.
+    /// Plain .NET over Steamworks.NET with nothing from a game engine, so it works anywhere a <see cref="SteamSockets"/> does.
     /// Noticing the host go, being elected, adopting the world and finding where the session moved to all belong to
     /// <see cref="NewfarmHostMigration"/>. This is only the part that is Steam: listening, naming where, connecting to somebody else, and
     /// leaving.
-    /// The credential follows <see cref="SteamNetworkingTransport.Addressing"/>. By Steam ID it is the hosting account's Steam ID, so
+    /// The credential follows <see cref="SteamSockets.Addressing"/>. By Steam ID it is the hosting account's Steam ID, so
     /// nobody needs an address. By IP it is an address and port, which is <see cref="HostedAddress"/> when set and otherwise this
     /// machine's own IPv4 address, which only reaches peers on the same network. By fake IP it is the address Steam grants the new host.
     /// Steam IDs are filed under one tag and addresses, real or fake, under another, so a peer never tries to read a Steam ID as an
     /// address; a fake IP address is dialled exactly as a real one is.
     /// </remarks>
-    /// <seealso cref="SteamNetworkingTransport"/>
+    /// <seealso cref="SteamSockets"/>
     public sealed class SteamSessionHost : ISessionHost
     {
         /// <inheritdoc/>
-        public string AdapterTag => _steamNetworkingTransport.Addressing is SteamAddressing.SteamId ? SteamIdAdapterTag : IpAddressAdapterTag;
+        public string AdapterTag => _steamSockets.Addressing is SteamAddressing.SteamId ? SteamIdAdapterTag : IpAddressAdapterTag;
 
         /// <inheritdoc/>
         /// <remarks>
@@ -86,7 +86,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// The transport this stands a session up on.
         /// </summary>
-        private readonly SteamNetworkingTransport _steamNetworkingTransport;
+        private readonly SteamSockets _steamSockets;
 
         /// <summary>
         /// Where the session this peer is hosting can be reached, set when hosting starts or when first asked for.
@@ -101,10 +101,10 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// Creates an adapter over a Steam transport.
         /// </summary>
-        /// <param name="steamNetworkingTransport">The transport carrying the session.</param>
-        public SteamSessionHost(SteamNetworkingTransport steamNetworkingTransport)
+        /// <param name="steamSockets">The transport carrying the session.</param>
+        public SteamSessionHost(SteamSockets steamSockets)
         {
-            _steamNetworkingTransport = steamNetworkingTransport;
+            _steamSockets = steamSockets;
         }
 
         /// <inheritdoc/>
@@ -121,25 +121,25 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </remarks>
         public async Task<SessionHostResult> StartHostingAsync(uint timeoutMilliseconds)
         {
-            bool isFakeIp = _steamNetworkingTransport.Addressing is SteamAddressing.FakeIp;
+            bool isFakeIp = _steamSockets.Addressing is SteamAddressing.FakeIp;
             string hostedCredential = string.Empty;
 
             // Named before the server starts, so a peer that cannot say where it is never stands up a session nobody can reach.
             if (!isFakeIp && !TryGetHostedCredential(out hostedCredential))
                 return SessionHostResult.LocalFailure;
 
-            if (await _steamNetworkingTransport.ConnectAsync(Invoker.Server) is not ConnectionStateChangeResult.Success)
+            if (await _steamSockets.ConnectAsync(Invoker.Server) is not ConnectionStateChangeResult.Success)
                 return SessionHostResult.LocalFailure;
 
             if (isFakeIp)
             {
-                hostedCredential = await AwaitServerFakeAddressAsync(timeoutMilliseconds);
+                hostedCredential = await AwaitHostedFakeAddressAsync(timeoutMilliseconds);
 
                 if (hostedCredential.Length == 0)
                 {
                     Logger<SteamSessionHost>.LogError($"Steam granted this peer no fake IP address within [{timeoutMilliseconds}] ms, so it cannot host the session.");
 
-                    await _steamNetworkingTransport.DisconnectLocalConnectionAsync(Invoker.Server);
+                    await _steamSockets.DisconnectLocalConnectionAsync(Invoker.Server);
 
                     return SessionHostResult.LocalFailure;
                 }
@@ -163,10 +163,10 @@ namespace Nucleus.Integrations.Unity.Transports
             // Whatever this peer was in is left before another is tried, so a retry never builds on the attempt before it.
             await LeaveAsync();
 
-            if (_steamNetworkingTransport.Addressing is not SteamAddressing.SteamId)
-                _steamNetworkingTransport.RemoteAddress = credential;
+            if (_steamSockets.Addressing is not SteamAddressing.SteamId)
+                _steamSockets.RemoteAddress = credential;
             else if (ulong.TryParse(credential, out ulong remoteSteamId))
-                _steamNetworkingTransport.RemoteSteamId = remoteSteamId;
+                _steamSockets.RemoteSteamId = remoteSteamId;
             else
             {
                 Logger<SteamSessionHost>.LogError($"[{credential}] is not a Steam ID. Every peer in a session must address by the same means.");
@@ -176,13 +176,13 @@ namespace Nucleus.Integrations.Unity.Transports
 
             /* The client reads its timeout before its first wait, so the budget is lent only for the start of the call and the transport's
              * own is back before anything else could read it. */
-            uint configuredTimeoutMilliseconds = _steamNetworkingTransport.ConnectTimeoutMilliseconds;
+            uint configuredTimeoutMilliseconds = _steamSockets.ConnectTimeoutMilliseconds;
 
-            _steamNetworkingTransport.ConnectTimeoutMilliseconds = configuredTimeoutMilliseconds == 0 || timeoutMilliseconds < configuredTimeoutMilliseconds ? timeoutMilliseconds : configuredTimeoutMilliseconds;
+            _steamSockets.ConnectTimeoutMilliseconds = configuredTimeoutMilliseconds == 0 || timeoutMilliseconds < configuredTimeoutMilliseconds ? timeoutMilliseconds : configuredTimeoutMilliseconds;
 
-            Task<ConnectionStateChangeResult> connectTask = _steamNetworkingTransport.ConnectAsync(Invoker.Client);
+            Task<ConnectionStateChangeResult> connectTask = _steamSockets.ConnectAsync(Invoker.Client);
 
-            _steamNetworkingTransport.ConnectTimeoutMilliseconds = configuredTimeoutMilliseconds;
+            _steamSockets.ConnectTimeoutMilliseconds = configuredTimeoutMilliseconds;
 
             if (await connectTask is ConnectionStateChangeResult.Success)
                 return SessionHostResult.Success;
@@ -190,7 +190,7 @@ namespace Nucleus.Integrations.Unity.Transports
             /* Steam carrying the far end's refusal back is the one thing a directory should hear: the host is not there, or will not have
              * this peer. A host that never answered is left to the directory, which stops hearing its heartbeat anyway, so a peer whose own
              * line dropped never has a healthy host challenged. */
-            return _steamNetworkingTransport.IsLastConnectRefused ? SessionHostResult.CredentialUnreachable : SessionHostResult.LocalFailure;
+            return _steamSockets.IsLastConnectRefused ? SessionHostResult.CredentialUnreachable : SessionHostResult.LocalFailure;
         }
 
         /// <inheritdoc/>
@@ -198,19 +198,19 @@ namespace Nucleus.Integrations.Unity.Transports
         {
             _hostedCredential = string.Empty;
 
-            if (!_steamNetworkingTransport.TryGetConnection(Invoker.Server, out Connection _))
+            if (!_steamSockets.TryGetConnection(Invoker.Server, out Connection _))
                 return;
 
-            await _steamNetworkingTransport.DisconnectLocalConnectionAsync(Invoker.Server);
+            await _steamSockets.DisconnectLocalConnectionAsync(Invoker.Server);
         }
 
         /// <inheritdoc/>
         public async Task LeaveAsync()
         {
-            if (!_steamNetworkingTransport.TryGetConnection(Invoker.Client, out Connection _))
+            if (!_steamSockets.TryGetConnection(Invoker.Client, out Connection _))
                 return;
 
-            await _steamNetworkingTransport.DisconnectLocalConnectionAsync(Invoker.Client);
+            await _steamSockets.DisconnectLocalConnectionAsync(Invoker.Client);
         }
 
         /// <summary>
@@ -219,14 +219,14 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <param name="timeoutMilliseconds">The longest to wait.</param>
         /// <returns>The address, or empty when none arrived in time or Steam shut down.</returns>
         /// <remarks>The grant arrives through Steam's callback pump on the main thread, which runs between the waits.</remarks>
-        private async Task<string> AwaitServerFakeAddressAsync(uint timeoutMilliseconds)
+        private async Task<string> AwaitHostedFakeAddressAsync(uint timeoutMilliseconds)
         {
             long deadlineTimestamp = Stopwatch.GetTimestamp() + timeoutMilliseconds * Stopwatch.Frequency / 1000;
 
-            while (_steamNetworkingTransport.ServerFakeAddress is null && Stopwatch.GetTimestamp() < deadlineTimestamp && !SteamSockets.IsShutDown(_steamNetworkingTransport.IsGameServer))
+            while (_steamSockets.HostedFakeAddress is null && Stopwatch.GetTimestamp() < deadlineTimestamp && !SteamSocketsInterface.IsShutDown(_steamSockets.IsGameServer))
                 await Task.Delay(FakeIpPollIntervalMilliseconds);
 
-            return _steamNetworkingTransport.ServerFakeAddress ?? string.Empty;
+            return _steamSockets.HostedFakeAddress ?? string.Empty;
         }
 
         /// <summary>
@@ -236,14 +236,14 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <returns><see langword="true"/> when there is something another peer could be pointed at.</returns>
         private bool TryGetHostedCredential(out string hostedCredential)
         {
-            switch (_steamNetworkingTransport.Addressing)
+            switch (_steamSockets.Addressing)
             {
                 case SteamAddressing.SteamId:
-                    hostedCredential = SteamSockets.GetSteamId(_steamNetworkingTransport.IsGameServer).ToString();
+                    hostedCredential = SteamSocketsInterface.GetSteamId(_steamSockets.IsGameServer).ToString();
 
                     return true;
                 case SteamAddressing.FakeIp:
-                    hostedCredential = _steamNetworkingTransport.ServerFakeAddress ?? string.Empty;
+                    hostedCredential = _steamSockets.HostedFakeAddress ?? string.Empty;
 
                     return hostedCredential.Length > 0;
             }
@@ -251,7 +251,7 @@ namespace Nucleus.Integrations.Unity.Transports
             string address = HostedAddress;
 
             if (string.IsNullOrEmpty(address))
-                address = _steamNetworkingTransport.Configuration.BindAddress;
+                address = _steamSockets.Configuration.BindAddress;
 
             if (string.IsNullOrEmpty(address) || address == IPAddress.Any.ToString())
                 address = GetOwnIPv4Address();
@@ -266,9 +266,9 @@ namespace Nucleus.Integrations.Unity.Transports
             }
 
             // An address that already carries a port is kept as it is; the client adds the configured one only when it names none.
-            hostedCredential = SteamSockets.TryParseIpAddress(address, defaultPort: 0, out SteamNetworkingIPAddr ipAddress) && ipAddress.m_port != 0
+            hostedCredential = SteamSocketsInterface.TryParseIpAddress(address, defaultPort: 0, out SteamNetworkingIPAddr ipAddress) && ipAddress.m_port != 0
                 ? address
-                : $"{address}:{_steamNetworkingTransport.Configuration.Port}";
+                : $"{address}:{_steamSockets.Configuration.Port}";
 
             // The directory carries a credential of limited length, and a full IPv6 address with its port can run past it.
             if (hostedCredential.Length <= NewfarmWireFormat.MaximumTextLength)
@@ -286,7 +286,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="invoker">Which side to ask about.</param>
         /// <returns><see langword="true"/> when that side is connected.</returns>
-        private bool IsLinkUp(Invoker invoker) => _steamNetworkingTransport.TryGetConnection(invoker, out Connection connection) && connection.LocalState is LocalConnectionState.Connected;
+        private bool IsLinkUp(Invoker invoker) => _steamSockets.TryGetConnection(invoker, out Connection connection) && connection.LocalState is LocalConnectionState.Connected;
 
         /// <summary>
         /// Returns this machine's first IPv4 address that is not loopback, or an empty string when it has none.

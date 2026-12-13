@@ -29,4 +29,4 @@ The estimate runs through Valve's relays, so it is never zero, even for a lobby 
 - `LobbyBrowserPanel.Search` adds the filters again before every `RequestLobbyList`, because Steam clears them after each request.
 - `LobbyBrowserPanel.OnLobbyMatchListReceived` estimates the ping for each lobby.
 - `LobbyBrowserPanel.TryPublishPingLocation` is the host's side of the estimate.
-- `LobbyBrowserPanel.OnLobbyCreated` names the lobby's game server with `SteamNetworkingTransport.ServerSteamId`.
+- `LobbyBrowserPanel.OnLobbyCreated` names the lobby's game server with `SteamSockets.HostedSteamId`.

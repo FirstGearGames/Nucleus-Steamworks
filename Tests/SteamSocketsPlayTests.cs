@@ -29,7 +29,7 @@ namespace Nucleus.Integrations.Unity.Tests
     /// project folder. Without them every case is ignored rather than failed. Peers cannot reach their own Steam ID through the relay
     /// network, so a client crossing Steam to a server in the same process addresses it by IP.
     /// </remarks>
-    public class SteamNetworkingTransportPlayTests
+    public class SteamSocketsPlayTests
     {
         /// <summary>
         /// How long a case waits on Steam or the engine before calling it a failure.
@@ -157,7 +157,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
 
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
-            SteamNetworkingTransport serverTransport = (SteamNetworkingTransport)serverTransportManagerCore.Transports[0];
+            SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
             serverTransport.Configuration.Port = port;
 
@@ -176,7 +176,7 @@ namespace Nucleus.Integrations.Unity.Tests
 
             TransportManager clientTransportManagerCore = clientCoreManager.CoreManager.TransportManager;
             Transport clientTransport = clientTransportManagerCore.Transports[0];
-            ((SteamNetworkingTransport)clientTransport).Addressing = SteamAddressing.IpAddress;
+            ((SteamSockets)clientTransport).Addressing = SteamAddressing.IpAddress;
 
             int serverReceivedValue = -1;
             int clientReceivedValue = -1;
@@ -237,7 +237,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
 
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
-            SteamNetworkingTransport serverTransport = (SteamNetworkingTransport)serverTransportManagerCore.Transports[0];
+            SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
             serverTransport.Configuration.Port = port;
 
@@ -257,7 +257,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
             TransportManager clientTransportManagerCore = clientCoreManager.CoreManager.TransportManager;
-            SteamNetworkingTransport clientTransport = (SteamNetworkingTransport)clientTransportManagerCore.Transports[0];
+            SteamSockets clientTransport = (SteamSockets)clientTransportManagerCore.Transports[0];
             clientTransport.Addressing = SteamAddressing.IpAddress;
 
             yield return WaitForTask(clientTransportManager.StartClientAsync());
@@ -304,7 +304,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
 
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
-            SteamNetworkingTransport serverTransport = (SteamNetworkingTransport)serverTransportManagerCore.Transports[0];
+            SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
             serverTransport.Configuration.Port = port;
 
@@ -319,7 +319,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
             TransportManager clientTransportManagerCore = clientCoreManager.CoreManager.TransportManager;
-            ((SteamNetworkingTransport)clientTransportManagerCore.Transports[0]).Addressing = SteamAddressing.IpAddress;
+            ((SteamSockets)clientTransportManagerCore.Transports[0]).Addressing = SteamAddressing.IpAddress;
 
             yield return WaitForTask(clientTransportManager.StartClientAsync());
             yield return WaitUntil(() => IsClientAuthenticated(clientTransportManagerCore) && serverTransportManagerCore.ActiveConnections.Count == 1);
@@ -379,7 +379,7 @@ namespace Nucleus.Integrations.Unity.Tests
 
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = (SteamNetworkingTransport)serverCoreManager.CoreManager.TransportManager.Transports[0];
+            SteamSockets serverTransport = (SteamSockets)serverCoreManager.CoreManager.TransportManager.Transports[0];
             serverTransport.SetNetworkConditions(new NetworkConditions { LatencyMilliseconds = LatencyMilliseconds });
 
             Assert.AreEqual((int)LatencyMilliseconds, GetSteamsSimulatedLatencyMilliseconds(), "Steam did not take the simulated latency.");
@@ -401,7 +401,7 @@ namespace Nucleus.Integrations.Unity.Tests
         {
             ushort port = ProbeFreeUdpPort();
             ulong ownSteamId = SteamUser.GetSteamID().m_SteamID;
-            ulong askedSteamId = SteamNetworkingTransport.UnsetSteamId;
+            ulong askedSteamId = SteamSockets.UnsetSteamId;
             bool isClientAllowed = false;
 
             bool FilterConnectingClient(ulong steamId)
@@ -414,13 +414,13 @@ namespace Nucleus.Integrations.Unity.Tests
             GameObject serverObject = NewInactiveObject("SteamServer");
             UnityCoreManager serverCoreManager = serverObject.AddComponent<UnityCoreManager>();
             UnityTransportManager serverTransportManager = serverObject.AddComponent<UnityTransportManager>();
-            serverObject.AddComponent<SteamTransport>().ConnectingClientFilter = FilterConnectingClient;
+            serverObject.AddComponent<SteamTransport>().ConnectingClientValidator = FilterConnectingClient;
             serverObject.SetActive(true);
 
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
 
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
-            SteamNetworkingTransport serverTransport = (SteamNetworkingTransport)serverTransportManagerCore.Transports[0];
+            SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
             serverTransport.Configuration.Port = port;
 
@@ -435,7 +435,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
             TransportManager clientTransportManagerCore = clientCoreManager.CoreManager.TransportManager;
-            ((SteamNetworkingTransport)clientTransportManagerCore.Transports[0]).Addressing = SteamAddressing.IpAddress;
+            ((SteamSockets)clientTransportManagerCore.Transports[0]).Addressing = SteamAddressing.IpAddress;
 
             LogAssert.ignoreFailingMessages = true;
 
@@ -477,7 +477,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
 
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
-            SteamNetworkingTransport serverTransport = (SteamNetworkingTransport)serverTransportManagerCore.Transports[0];
+            SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
             serverTransport.Configuration.Port = port;
             serverTransport.ShareSteamIdsEnabled = isShared;
@@ -497,7 +497,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
             TransportManager clientTransportManagerCore = clientCoreManager.CoreManager.TransportManager;
-            SteamNetworkingTransport clientTransport = (SteamNetworkingTransport)clientTransportManagerCore.Transports[0];
+            SteamSockets clientTransport = (SteamSockets)clientTransportManagerCore.Transports[0];
             clientTransport.Addressing = SteamAddressing.IpAddress;
 
             int clientSteamIdChangedCount = 0;
@@ -528,7 +528,7 @@ namespace Nucleus.Integrations.Unity.Tests
             Assert.IsTrue(clientTransport.TryGetSteamId(clientConnection, out ulong clientSteamId) && clientSteamId == ownSteamId, "The client does not know its own Steam ID.");
             Assert.AreEqual(isShared, clientTransport.TryGetSteamId(hostClientConnection.Id, out _), isShared ? "The client never learned the other client's Steam ID while the server shared them." : "The client learned the other client's Steam ID while the server shared none.");
             Assert.AreEqual(isShared ? 2 : 1, clientSteamIdChangedCount, "The client did not report each Steam ID it learned once.");
-            Assert.IsTrue(clientTransport.TryGetConnection(ownSteamId, out Connection _), "The client could not find a Connection by Steam ID.");
+            Assert.IsTrue(clientTransport.TryGetConnectionBySteamId(ownSteamId, out Connection _), "The client could not find a Connection by Steam ID.");
 
             clientTransport.SteamIdChanged -= OnClientSteamIdChanged;
         }
@@ -553,7 +553,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
 
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
-            SteamNetworkingTransport serverTransport = (SteamNetworkingTransport)serverTransportManagerCore.Transports[0];
+            SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
             serverTransport.Configuration.Port = port;
 
@@ -568,7 +568,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
             TransportManager clientTransportManagerCore = clientCoreManager.CoreManager.TransportManager;
-            ((SteamNetworkingTransport)clientTransportManagerCore.Transports[0]).Addressing = SteamAddressing.IpAddress;
+            ((SteamSockets)clientTransportManagerCore.Transports[0]).Addressing = SteamAddressing.IpAddress;
 
             int lastReceivedByteCount = 0;
 
@@ -631,7 +631,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
 
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
-            SteamNetworkingTransport serverTransport = (SteamNetworkingTransport)serverTransportManagerCore.Transports[0];
+            SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
             serverTransport.Configuration.Port = port;
             // Slow enough that the burst takes about half a second to leave, so anything queued behind it would plainly wait.
@@ -648,7 +648,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
             TransportManager clientTransportManagerCore = clientCoreManager.CoreManager.TransportManager;
-            ((SteamNetworkingTransport)clientTransportManagerCore.Transports[0]).Addressing = SteamAddressing.IpAddress;
+            ((SteamSockets)clientTransportManagerCore.Transports[0]).Addressing = SteamAddressing.IpAddress;
 
             float burstArrivedSeconds = -1f;
             float unreliableArrivedSeconds = -1f;
@@ -706,18 +706,18 @@ namespace Nucleus.Integrations.Unity.Tests
 
             yield return WaitForTask(unityTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport steamNetworkingTransport = (SteamNetworkingTransport)unityCoreManager.CoreManager.TransportManager.Transports[0];
+            SteamSockets steamSockets = (SteamSockets)unityCoreManager.CoreManager.TransportManager.Transports[0];
 
-            steamNetworkingTransport.ApplyCommandLineArguments(new CommandLineArguments(new[] { "-address", "203.0.113.7:27015", "-steamid", "76561198012345678", "-port", "27016" }));
+            steamSockets.ApplyCommandLineArguments(new CommandLineArguments(new[] { "-address", "203.0.113.7:27015", "-steamid", "76561198012345678", "-port", "27016" }));
 
-            Assert.AreEqual("203.0.113.7:27015", steamNetworkingTransport.RemoteAddress, "The address argument was not applied.");
-            Assert.AreEqual(76561198012345678UL, steamNetworkingTransport.RemoteSteamId, "The Steam ID argument was not applied.");
-            Assert.AreEqual(27016, steamNetworkingTransport.Configuration.Port, "The port argument was not applied.");
+            Assert.AreEqual("203.0.113.7:27015", steamSockets.RemoteAddress, "The address argument was not applied.");
+            Assert.AreEqual(76561198012345678UL, steamSockets.RemoteSteamId, "The Steam ID argument was not applied.");
+            Assert.AreEqual(27016, steamSockets.Configuration.Port, "The port argument was not applied.");
 
             LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("is not a Steam ID"));
-            steamNetworkingTransport.ApplyCommandLineArguments(new CommandLineArguments(new[] { "-steamid", "someone" }));
+            steamSockets.ApplyCommandLineArguments(new CommandLineArguments(new[] { "-steamid", "someone" }));
 
-            Assert.AreEqual(76561198012345678UL, steamNetworkingTransport.RemoteSteamId, "A Steam ID argument that is not a number replaced the one set before.");
+            Assert.AreEqual(76561198012345678UL, steamSockets.RemoteSteamId, "A Steam ID argument that is not a number replaced the one set before.");
         }
 
         /// <summary>
@@ -739,9 +739,9 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(firstClientTransportManager.EnsureAddedAsync());
             yield return WaitForTask(secondClientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = UseIpAddressing(serverTransportManager, port);
-            SteamNetworkingTransport firstClientTransport = UseIpAddressing(firstClientTransportManager, port);
-            SteamNetworkingTransport secondClientTransport = UseIpAddressing(secondClientTransportManager, port);
+            SteamSockets serverTransport = UseIpAddressing(serverTransportManager, port);
+            SteamSockets firstClientTransport = UseIpAddressing(firstClientTransportManager, port);
+            SteamSockets secondClientTransport = UseIpAddressing(secondClientTransportManager, port);
             TransportManager serverTransportManagerCore = serverTransport.CoreManager.TransportManager;
             TransportManager firstClientTransportManagerCore = firstClientTransport.CoreManager.TransportManager;
             TransportManager secondClientTransportManagerCore = secondClientTransport.CoreManager.TransportManager;
@@ -765,7 +765,7 @@ namespace Nucleus.Integrations.Unity.Tests
             // Refusing the second client left the first one's link alone.
             yield return AssertProbesCrossEachWay(serverTransport, firstClientTransport, value: 51);
 
-            serverTransport.MaximumConnectionsPerSteamId = SteamNetworkingTransport.UnsetMaximumConnectionsPerSteamId;
+            serverTransport.MaximumConnectionsPerSteamId = SteamSockets.UnsetMaximumConnectionsPerSteamId;
 
             yield return WaitForTask(secondClientTransportManager.StartClientAsync());
             yield return WaitUntil(() => IsClientAuthenticated(secondClientTransportManagerCore) && serverTransportManagerCore.ActiveConnections.Count == 2);
@@ -800,8 +800,8 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = UseIpAddressing(serverTransportManager, port);
-            SteamNetworkingTransport clientTransport = UseIpAddressing(clientTransportManager, port);
+            SteamSockets serverTransport = UseIpAddressing(serverTransportManager, port);
+            SteamSockets clientTransport = UseIpAddressing(clientTransportManager, port);
             serverTransport.MaximumConnectionsPerSteamId = 2;
             TransportManager serverTransportManagerCore = serverTransport.CoreManager.TransportManager;
             TransportManager clientTransportManagerCore = clientTransport.CoreManager.TransportManager;
@@ -858,9 +858,9 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(crashingClientTransportManager.EnsureAddedAsync());
             yield return WaitForTask(returningClientTransportManager.EnsureAddedAsync());
 
-            SteamNetworkingTransport serverTransport = UseIpAddressing(serverTransportManager, port);
-            SteamNetworkingTransport crashingClientTransport = UseIpAddressing(crashingClientTransportManager, port);
-            SteamNetworkingTransport returningClientTransport = UseIpAddressing(returningClientTransportManager, port);
+            SteamSockets serverTransport = UseIpAddressing(serverTransportManager, port);
+            SteamSockets crashingClientTransport = UseIpAddressing(crashingClientTransportManager, port);
+            SteamSockets returningClientTransport = UseIpAddressing(returningClientTransportManager, port);
             TransportManager serverTransportManagerCore = serverTransport.CoreManager.TransportManager;
             TransportManager crashingClientTransportManagerCore = crashingClientTransport.CoreManager.TransportManager;
             TransportManager returningClientTransportManagerCore = returningClientTransport.CoreManager.TransportManager;
@@ -975,7 +975,7 @@ namespace Nucleus.Integrations.Unity.Tests
         /// <param name="value">The value the client sends; the server answers with the next one.</param>
         /// <returns>The coroutine doing the exchange.</returns>
         /// <remarks>The server answers over the Connection the probe arrived on, so only that client is sent to.</remarks>
-        private static IEnumerator AssertProbesCrossEachWay(SteamNetworkingTransport serverTransport, SteamNetworkingTransport clientTransport, byte value)
+        private static IEnumerator AssertProbesCrossEachWay(SteamSockets serverTransport, SteamSockets clientTransport, byte value)
         {
             byte answerValue = (byte)(value + 1);
             int serverReceivedValue = -1;
@@ -1008,7 +1008,7 @@ namespace Nucleus.Integrations.Unity.Tests
         /// Returns whether Steam's measured ping on a server's link to a client has reached a figure, sending a little on it so the
         /// measurement keeps moving.
         /// </summary>
-        private static bool IsPingAtLeast(SteamNetworkingTransport serverTransport, Connection connection, int pingMilliseconds)
+        private static bool IsPingAtLeast(SteamSockets serverTransport, Connection connection, int pingMilliseconds)
         {
             connection.SendMessage(Channel.Reliable, new SteamProbeMessage { Value = 1 });
 
@@ -1051,13 +1051,13 @@ namespace Nucleus.Integrations.Unity.Tests
         /// <param name="unityTransportManager">The peer's transport manager, its transport already added.</param>
         /// <param name="port">The port the peer listens on, or connects to when its address names none.</param>
         /// <returns>The peer's transport.</returns>
-        private static SteamNetworkingTransport UseIpAddressing(UnityTransportManager unityTransportManager, ushort port)
+        private static SteamSockets UseIpAddressing(UnityTransportManager unityTransportManager, ushort port)
         {
-            SteamNetworkingTransport steamNetworkingTransport = (SteamNetworkingTransport)unityTransportManager.GetComponent<UnityCoreManager>().CoreManager.TransportManager.Transports[0];
-            steamNetworkingTransport.Addressing = SteamAddressing.IpAddress;
-            steamNetworkingTransport.Configuration.Port = port;
+            SteamSockets steamSockets = (SteamSockets)unityTransportManager.GetComponent<UnityCoreManager>().CoreManager.TransportManager.Transports[0];
+            steamSockets.Addressing = SteamAddressing.IpAddress;
+            steamSockets.Configuration.Port = port;
 
-            return steamNetworkingTransport;
+            return steamSockets;
         }
 
         /// <summary>

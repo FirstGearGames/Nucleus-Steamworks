@@ -30,6 +30,6 @@ App ID 480 (Spacewar) is shared by every developer testing on it, so anyone can 
 ## What to look at
 
 - `LobbiesPanel.Host` calls `StartHostAsync` before `SteamMatchmaking.CreateLobby`, so nobody can dial a server that is not listening yet.
-- `LobbiesPanel.OnLobbyCreated` names the lobby's game server with `SteamNetworkingTransport.ServerSteamId`, the Steam ID the running server is reached at.
+- `LobbiesPanel.OnLobbyCreated` names the lobby's game server with `SteamSockets.HostedSteamId`, the Steam ID the running server is reached at.
 - `LobbiesPanel.OnLobbyEntered` sets `SteamTransport.RemoteSteamId` to the lobby's game server, read with `GetLobbyGameServer` or from `LobbyGameCreated_t` while waiting, and then calls `StartClientAsync`.
 - `LobbiesPanel.OnConnectionLocalStateChanged` leaves the lobby once the member's client stops.

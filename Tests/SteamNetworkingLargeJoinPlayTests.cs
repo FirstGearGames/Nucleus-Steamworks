@@ -133,7 +133,7 @@ namespace Nucleus.Integrations.Unity.Tests
         {
             JoinResult joinResult = new();
 
-            yield return RunLateJoin(ServerManager.DefaultMaximumObjectKilobytesPerTick, SteamNetworkingTransport.DefaultSendRateKilobytesPerSecond, joinResult);
+            yield return RunLateJoin(ServerManager.DefaultMaximumObjectKilobytesPerTick, SteamSockets.DefaultSendRateKilobytesPerSecond, joinResult);
 
             Assert.IsTrue(joinResult.IsComplete, $"The client held [{joinResult.HeldCount}] of [{SystemCount}] values after [{JoinSeconds}] s. {joinResult}");
             Assert.LessOrEqual(joinResult.SentToStateRatio, MaximumSentToStateRatio, joinResult.ToString());
@@ -177,7 +177,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
 
             CoreManager server = serverCoreManager.CoreManager;
-            SteamNetworkingTransport serverTransport = (SteamNetworkingTransport)server.TransportManager.Transports[0];
+            SteamSockets serverTransport = (SteamSockets)server.TransportManager.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
             serverTransport.Configuration.Port = port;
             serverTransport.SendRateKilobytesPerSecond = sendRateKilobytesPerSecond;
@@ -217,7 +217,7 @@ namespace Nucleus.Integrations.Unity.Tests
             yield return WaitForTask(clientTransportManager.EnsureAddedAsync());
 
             CoreManager client = clientCoreManager.CoreManager;
-            SteamNetworkingTransport clientTransport = (SteamNetworkingTransport)client.TransportManager.Transports[0];
+            SteamSockets clientTransport = (SteamSockets)client.TransportManager.Transports[0];
             clientTransport.Addressing = SteamAddressing.IpAddress;
             clientTransport.SendRateKilobytesPerSecond = sendRateKilobytesPerSecond;
 

@@ -40,8 +40,8 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <inheritdoc/>
         protected override ISessionHost CreateSessionHost(Transport transport)
         {
-            if (transport is SteamNetworkingTransport steamNetworkingTransport)
-                return new SteamSessionHost(steamNetworkingTransport) { HostedAddress = _hostedAddress };
+            if (transport is SteamSockets steamSockets)
+                return new SteamSessionHost(steamSockets) { HostedAddress = _hostedAddress };
 
             Debug.LogError($"[{nameof(SteamHostMigration)}] on [{name}] needs a {nameof(SteamTransport)} beside it and found [{transport.GetType().Name}], so host migration is off.");
 

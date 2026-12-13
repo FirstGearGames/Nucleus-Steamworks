@@ -2,540 +2,760 @@
 #if NUCLEUS_STEAMWORKS && !DISABLESTEAMWORKS && (UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX || UNITY_STANDALONE_OSX || UNITY_ANDROID || STEAMWORKS_WIN || STEAMWORKS_LIN_OSX)
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using CodeBoost.Logging;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
 using Nucleus.Transports;
 using Steamworks;
 
 namespace Nucleus.Integrations.Unity.Transports
 {
     /// <summary>
-    /// Routes each Steam Networking Sockets call to the client interface or to the game server interface.
+    /// A <see cref="Transport"/> over Steam Networking Sockets, which reaches peers by Steam identity through Valve's relay network so
+    /// nobody has to open a port or know an address.
     /// </summary>
     /// <remarks>
-    /// Steamworks.NET exposes the two interfaces as separate static classes with identical members, and a handle opened through one is
-    /// only valid on that one. Every caller here says which interface its handle belongs to, so a listen socket opened as a game server is
-    /// never driven through the client interface or the other way round.
+    /// <para>
+    /// Steam has to be initialised, and its callbacks run every frame, by whatever already does that in the game: Heathen's Foundation for
+    /// Steamworks, a <c>SteamManager</c>, or the game's own code calling <c>SteamAPI.RunCallbacks</c>. This transport never initialises
+    /// Steam itself, because a process holds one Steam session and the game owns it.
+    /// </para>
+    /// <para>
+    /// Every read from Steam happens inside <see cref="Transport.ReceivePackets"/>, which the network loop calls from Unity's
+    /// <c>Update</c>, so packets are polled on the main thread. Connection changes arrive through Steam's callback pump, which also runs on
+    /// the main thread, and are only queued there; the engine hears of them from the same receive pass.
+    /// </para>
+    /// <para>
+    /// A host's own client is paired with its server inside the process and never touches Steam: each packet passes between the two
+    /// sockets as one pooled copy, and the server's roster entry for that client is the client socket's own Connection. The client does
+    /// this on its own when its server is running and the client's target, <see cref="RemoteSteamId"/> or <see cref="RemoteAddress"/>,
+    /// is left empty or names this peer.
+    /// </para>
     /// </remarks>
-    internal static class SteamSockets
+    public class SteamSockets : SocketPairTransport<SteamNetworkingServerSocket, SteamNetworkingClientSocket>
     {
         /// <summary>
-        /// The lane reliable packets are sent on.
+        /// Raised when Steam refuses a packet either side of this transport hands it, carrying Steam's reason.
         /// </summary>
-        internal const ushort ReliableLane = 0;
-        /// <summary>
-        /// The lane unreliable packets are sent on, so state never waits behind a reliable burst queued in Steam.
-        /// </summary>
-        internal const ushort UnreliableLane = 1;
-        /// <summary>
-        /// How many lanes each connection is given.
-        /// </summary>
-        internal const int LaneCount = 2;
-        /// <summary>
-        /// The priority both lanes share, so neither waits for the other to empty.
-        /// </summary>
-        internal const int LanePriority = 0;
-        /// <summary>
-        /// The reliable lane's share of the send rate while both lanes have data queued.
-        /// </summary>
-        internal const ushort ReliableLaneWeight = 1;
-        /// <summary>
-        /// The unreliable lane's share of the send rate while both lanes have data queued: three to the reliable lane's one, so state keeps
-        /// flowing while a reliable burst such as a late join still moves.
-        /// </summary>
-        internal const ushort UnreliableLaneWeight = 3;
-        /// <summary>
-        /// The fake port a server addressed by fake IP listens on: the first and only one it asks Steam for.
-        /// </summary>
-        internal const int FakePortIndex = 0;
-        /// <summary>
-        /// The most segments Synapse carries one packet in, which with the transmission unit sets the largest packet a client may send.
-        /// </summary>
-        /// <remarks>Matches Synapse, so a client is held to the same packet size whichever of the two transports it joins over.</remarks>
-        internal const int MaximumClientPacketSegments = 255;
-        /// <summary>
-        /// The reason given to Steam whenever this transport closes a connection; the text beside it says why.
-        /// </summary>
-        private const int ApplicationCloseReason = (int)ESteamNetConnectionEnd.k_ESteamNetConnectionEnd_App_Generic;
-        /// <summary>
-        /// How long Steam holds back a packet it reorders, in milliseconds.
-        /// </summary>
-        private const int ReorderDelayMilliseconds = 100;
-
-        /// <summary>
-        /// Returns whether the chosen interface is unavailable, never initialised or already shut down.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <returns>True when no call may be made on it, as Steamworks.NET throws on every one.</returns>
         /// <remarks>
-        /// The game owns Steam, and Unity does not order one object's teardown against another's, so Steam can shut down while a socket is
-        /// still open. Its handles went with it, so a socket only forgets them then.
+        /// The packet is dropped, and the engine is told so, whatever a handler does. Raised on the main thread, from inside the send.
+        /// <c>k_EResultLimitExceeded</c> means Steam's queue for that connection is full, usually because the send rate is below what the
+        /// game sends; <c>k_EResultNoConnection</c> and <c>k_EResultInvalidState</c> mean the connection has closed or is not open yet.
         /// </remarks>
-        internal static bool IsShutDown(bool isGameServer)
-        {
-            try
-            {
-                if (isGameServer)
-                    InteropHelp.TestIfAvailableGameServer();
-                else
-                    InteropHelp.TestIfAvailableClient();
-
-                return false;
-            }
-            catch (InvalidOperationException)
-            {
-                return true;
-            }
-        }
-
+        public event SendFailedHandler SendFailed;
         /// <summary>
-        /// Returns the Steam ID of whichever account the chosen interface signed in as.
+        /// Handler for the <see cref="SendFailed"/> event.
         /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <returns>The Steam ID.</returns>
-        internal static ulong GetSteamId(bool isGameServer) => isGameServer ? SteamGameServer.GetSteamID().m_SteamID : SteamUser.GetSteamID().m_SteamID;
-
+        /// <param name="invoker">Which side of this transport was sending.</param>
+        /// <param name="connection">Who the packet was for.</param>
+        /// <param name="channel">The channel it was sent on.</param>
+        /// <param name="result">Steam's reason for refusing it.</param>
+        public delegate void SendFailedHandler(Invoker invoker, Connection connection, Channel channel, EResult result);
         /// <summary>
-        /// Starts Steam fetching its network config and certificate on the chosen interface, ahead of the first link.
+        /// Raised when this peer learns a client's Steam ID, or learns that the client has left.
         /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <remarks>Steam does this on its own at the first link otherwise; a call once it has started changes nothing.</remarks>
-        internal static void InitRelayNetworkAccess(bool isGameServer)
-        {
-            if (isGameServer)
-                SteamGameServerNetworkingUtils.InitRelayNetworkAccess();
-            else
-                SteamNetworkingUtils.InitRelayNetworkAccess();
-        }
-
-        /// <summary>
-        /// Returns whether the player's interface has settled its network config, having fetched it or given up on it.
-        /// </summary>
-        /// <returns>True once a dial would no longer fail for want of Steam's certificate.</returns>
         /// <remarks>
-        /// A dial made straight after Steam starts, before the config has arrived, closes with <c>k_ESteamNetConnectionEnd_Local_BadCert</c>
-        /// rather than waiting for it. A config Steam failed to fetch also counts as settled, so the dial goes ahead and fails on its own.
+        /// Raised on the main thread. A server hears of every client; a client hears of itself, and of every other client while the server
+        /// has <see cref="ShareSteamIdsEnabled"/> on. It can come before or after the engine reports the same client, so read
+        /// <see cref="TryGetSteamId(uint, out ulong)"/> from both places. It is not raised for the IDs dropped when a session ends.
         /// </remarks>
-        internal static bool IsNetworkConfigSettled()
-        {
-            SteamNetworkingUtils.GetRelayNetworkStatus(out SteamRelayNetworkStatus_t relayNetworkStatus);
-
-            return relayNetworkStatus.m_eAvailNetworkConfig is ESteamNetworkingAvailability.k_ESteamNetworkingAvailability_Current or ESteamNetworkingAvailability.k_ESteamNetworkingAvailability_Previously or ESteamNetworkingAvailability.k_ESteamNetworkingAvailability_Failed or ESteamNetworkingAvailability.k_ESteamNetworkingAvailability_CannotTry;
-        }
+        public event SteamIdChangedHandler SteamIdChanged;
+        /// <summary>
+        /// Handler for the <see cref="SteamIdChanged"/> event.
+        /// </summary>
+        /// <param name="connectionId">The client's <see cref="Connection.Id"/>.</param>
+        /// <param name="steamId">The client's Steam ID, or <see cref="UnsetSteamId"/> when the client has left.</param>
+        public delegate void SteamIdChangedHandler(uint connectionId, ulong steamId);
+        /// <summary>
+        /// Decides whether a client asking to connect may go on, before the engine hears of it.
+        /// </summary>
+        /// <param name="steamId">Who is asking, as Steam authenticated it, or <see cref="UnsetSteamId"/> when Steam has no Steam ID for it.</param>
+        /// <returns>True to accept the client.</returns>
+        public delegate bool ConnectingClientValidatorHandler(ulong steamId);
+        /// <summary>
+        /// The former name of <see cref="ConnectingClientValidatorHandler"/>.
+        /// </summary>
+        /// <param name="steamId">Who is asking, as Steam authenticated it, or <see cref="UnsetSteamId"/> when Steam has no Steam ID for it.</param>
+        /// <returns>True to accept the client.</returns>
+        [Obsolete("ConnectingClientFilterHandler was renamed to ConnectingClientValidatorHandler; use ConnectingClientValidatorHandler instead.")]
+        public delegate bool ConnectingClientFilterHandler(ulong steamId);
 
         /// <summary>
-        /// Opens a listen socket that peers reach by this account's Steam identity.
+        /// How peers find each other: by Steam ID through Valve's relay network, or by IP address and port.
         /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="options">The settings every connection the socket accepts is opened with, or <see langword="null"/> for Steam's own.</param>
-        internal static HSteamListenSocket CreateListenSocketP2P(bool isGameServer, SteamNetworkingConfigValue_t[] options) => isGameServer ? SteamGameServerNetworkingSockets.CreateListenSocketP2P(0, GetOptionCount(options), options) : SteamNetworkingSockets.CreateListenSocketP2P(0, GetOptionCount(options), options);
-
-        /// <summary>
-        /// Opens a listen socket that peers reach by IP address and port.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="localAddress">The address and port to listen on; an all-zero address listens on every interface.</param>
-        /// <param name="options">The settings every connection the socket accepts is opened with, or <see langword="null"/> for Steam's own.</param>
-        internal static HSteamListenSocket CreateListenSocketIP(bool isGameServer, ref SteamNetworkingIPAddr localAddress, SteamNetworkingConfigValue_t[] options) => isGameServer ? SteamGameServerNetworkingSockets.CreateListenSocketIP(ref localAddress, GetOptionCount(options), options) : SteamNetworkingSockets.CreateListenSocketIP(ref localAddress, GetOptionCount(options), options);
-
-        /// <summary>
-        /// Opens a listen socket that peers reach by the fake IP address Steam grants this account.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="options">The settings every connection the socket accepts is opened with, or <see langword="null"/> for Steam's own.</param>
-        /// <remarks>Needs <see cref="BeginAsyncRequestFakeIP"/> called first, though not its grant to have arrived.</remarks>
-        internal static HSteamListenSocket CreateListenSocketP2PFakeIP(bool isGameServer, SteamNetworkingConfigValue_t[] options) => isGameServer ? SteamGameServerNetworkingSockets.CreateListenSocketP2PFakeIP(FakePortIndex, GetOptionCount(options), options) : SteamNetworkingSockets.CreateListenSocketP2PFakeIP(FakePortIndex, GetOptionCount(options), options);
-
-        /// <summary>
-        /// Asks Steam for a fake IP address with one port.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <returns>True when a new request began; false when one was already made in this process, whose grant <see cref="GetFakeIP"/> reads.</returns>
-        /// <remarks>The grant arrives later as a <see cref="SteamNetworkingFakeIPResult_t"/> callback.</remarks>
-        internal static bool BeginAsyncRequestFakeIP(bool isGameServer) => isGameServer ? SteamGameServerNetworkingSockets.BeginAsyncRequestFakeIP(nNumPorts: 1) : SteamNetworkingSockets.BeginAsyncRequestFakeIP(nNumPorts: 1);
-
-        /// <summary>
-        /// Reads the fake IP address this process was already granted.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="fakeIpResult">Steam's grant, whose result says whether there is one.</param>
-        internal static void GetFakeIP(bool isGameServer, out SteamNetworkingFakeIPResult_t fakeIpResult)
-        {
-            if (isGameServer)
-                SteamGameServerNetworkingSockets.GetFakeIP(FakePortIndex, out fakeIpResult);
-            else
-                SteamNetworkingSockets.GetFakeIP(FakePortIndex, out fakeIpResult);
-        }
-
-        /// <summary>
-        /// Creates the fake IP grant callback for the chosen interface, which Steam raises from inside its own callback pump.
-        /// </summary>
-        internal static Callback<SteamNetworkingFakeIPResult_t> CreateFakeIpResultCallback(bool isGameServer, Callback<SteamNetworkingFakeIPResult_t>.DispatchDelegate handler) => isGameServer ? Callback<SteamNetworkingFakeIPResult_t>.CreateGameServer(handler) : Callback<SteamNetworkingFakeIPResult_t>.Create(handler);
-
-        /// <summary>
-        /// Writes a fake IP grant as the address and port a client connects to, such as <c>169.254.12.34:27015</c>.
-        /// </summary>
-        /// <param name="fakeIpResult">A successful grant.</param>
-        /// <returns>The address.</returns>
-        internal static string FormatFakeAddress(in SteamNetworkingFakeIPResult_t fakeIpResult)
-        {
-            uint ip = fakeIpResult.m_unIP;
-
-            return $"{ip >> 24}.{(ip >> 16) & 0xFF}.{(ip >> 8) & 0xFF}.{ip & 0xFF}:{fakeIpResult.m_unPorts[FakePortIndex]}";
-        }
-
-        /// <summary>
-        /// Builds the settings a socket's connections are opened with: Steam's send rate held at the transport's, its relay only setting
-        /// and, on a server, the largest message a client may send. Steam's own timeouts are kept.
-        /// </summary>
-        /// <param name="steamNetworkingTransport">The transport whose settings are read.</param>
-        /// <param name="isServer">True for the server's listen socket, whose accepted connections are held to the client packet limit.</param>
-        /// <returns>The settings.</returns>
         /// <remarks>
-        /// The rate is set as both Steam's lowest and highest, because Steam sends at its lowest unless something raises it, and nothing
-        /// does, so a higher ceiling alone changes nothing. A rate of zero keeps Steam's own. A client sending a message past the limit is
-        /// closed by Steam itself before anything is read, as Synapse refuses a packet needing more than its segments. Built once per
-        /// socket, when it opens.
+        /// Read when the server starts and when the client connects. Under <see cref="SteamAddressing.IpAddress"/> the server listens on
+        /// <see cref="Transport.Configuration"/>'s bind address and port.
         /// </remarks>
-        internal static SteamNetworkingConfigValue_t[] CreateConnectionOptions(SteamNetworkingTransport steamNetworkingTransport, bool isServer)
+        public SteamAddressing Addressing { get; set; }
+
+        /// <summary>
+        /// The Steam ID of the peer a client connects to under <see cref="SteamAddressing.SteamId"/>: a player's own ID when that player
+        /// hosts, or a game server's ID.
+        /// </summary>
+        /// <remarks>Read when the client connects. <see cref="UnsetSteamId"/>, or this peer's own ID, connects a host's client to its own server.</remarks>
+        public ulong RemoteSteamId { get; set; }
+
+        /// <summary>
+        /// The IP address a client connects to under <see cref="SteamAddressing.IpAddress"/>, with an optional port such as
+        /// <c>203.0.113.7:7777</c>.
+        /// </summary>
+        /// <remarks>
+        /// Read when the client connects. Without a port the configured port is used. Empty, <c>localhost</c> or a loopback address on that
+        /// port connects a host's client to its own server. Host names are not looked up.
+        /// </remarks>
+        public string RemoteAddress { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The Steam ID a client expects the server it reaches under <see cref="SteamAddressing.IpAddress"/> or
+        /// <see cref="SteamAddressing.FakeIp"/> to have, or <see cref="UnsetSteamId"/> to accept whichever server answers.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// An address says where a server is, not who it is: a stale server list, an address that has changed hands, or anyone on the path
+        /// can answer for it. Steam authenticates the Steam ID behind every link, and once a link connects the client compares that with
+        /// this, closing the link with a reason and logging both IDs when they differ or when Steam could not authenticate the server. Set
+        /// it to the Steam ID a server browser or lobby listed beside the address.
+        /// </para>
+        /// <para>
+        /// Read when the link connects. Unused under <see cref="SteamAddressing.SteamId"/>, where <see cref="RemoteSteamId"/> already names
+        /// the server and Steam refuses any other, and by a host's own client, which pairs with its server inside the process. Host migration
+        /// rejoins whichever player takes the session over, so leave it unset when hosts migrate.
+        /// </para>
+        /// </remarks>
+        public ulong ExpectedServerSteamId;
+
+        /// <summary>
+        /// Whether the server side uses Steam's game server interface rather than the signed-in player's.
+        /// </summary>
+        /// <remarks>
+        /// Set it for a dedicated server that signs in as a Steam game server. A player hosting from the game leaves it off. Read when the
+        /// server starts. A client always connects through the player's interface.
+        /// </remarks>
+        public bool IsGameServer { get; set; }
+
+        /// <summary>
+        /// The rate Steam sends at on every connection this transport opens, in kilobytes of 1,024 bytes a second, or zero to keep Steam's
+        /// own.
+        /// </summary>
+        /// <remarks>
+        /// Read when the server starts and when the client connects. Steam holds each connection to a fixed rate whatever the line beneath
+        /// it could carry, and its own is 256 KiB a second, slower than nearly any player's connection: a join wider than a few dozen
+        /// kilobytes a tick then queues behind it, and an object wider than that takes longer to arrive than a client waits for it.
+        /// </remarks>
+        public uint SendRateKilobytesPerSecond { get; set; } = DefaultSendRateKilobytesPerSecond;
+
+        /// <summary>
+        /// The longest a client waits for Steam to open its link before giving up, in milliseconds, or zero to wait on Steam's own
+        /// timeout.
+        /// </summary>
+        /// <remarks>Read when the client connects. Has no effect on a host's own client, which pairs inside the process at once.</remarks>
+        public uint ConnectTimeoutMilliseconds { get; set; }
+
+        /// <summary>
+        /// Whether a link addressed by Steam ID or by fake IP is carried over Valve's relay network only, so no peer learns another's IP
+        /// address. On by default.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Steam then shares no ICE candidates, the addresses a direct route is found through. Off lets Steam try a direct route between two
+        /// peers when each player's Steam settings allow it, which can lower ping: a relayed packet goes by way of Valve's relays, so two
+        /// players close to each other but far from a relay pay about twice their ping to the nearest relay, where a direct route would
+        /// not.
+        /// </para>
+        /// <para>
+        /// Read when the server starts and when the client connects. Unused under <see cref="SteamAddressing.IpAddress"/>, which dials the
+        /// address it is given.
+        /// </para>
+        /// </remarks>
+        public bool IsRelayOnlyEnabled { get; set; } = true;
+
+        /// <summary>
+        /// Whether the server tells every client the Steam ID of every other client, so each client's
+        /// <see cref="TryGetSteamId(uint, out ulong)"/> answers for all of them.
+        /// </summary>
+        /// <remarks>
+        /// Only the server's setting counts. Off, a client knows only its own Steam ID. A Steam ID leads to the player's public Steam profile,
+        /// so leave this off where players should not learn who the others are. Applied to clients as they arrive and leave.
+        /// </remarks>
+        public bool ShareSteamIdsEnabled;
+
+        /// <summary>
+        /// The most connections one Steam account may hold on the server at once, or <see cref="UnsetMaximumConnectionsPerSteamId"/> to
+        /// accept any number.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Counted by the Steam ID Steam authenticated for each link, so one account cannot fill the server. A connection past the cap is
+        /// refused, and no connection already held is ever closed to make room, so nobody can push another player off. While a cap is set,
+        /// a connection whose Steam ID Steam could not authenticate is refused too, since it cannot be counted. The host's own client,
+        /// paired in process, is not counted.
+        /// </para>
+        /// <para>
+        /// Read as each client connects, so a change applies to a running server. A client that crashes keeps its place until Steam times
+        /// its link out, ten seconds with Steam's own timeout, and the same account joins again after that. Several clients signed in to one
+        /// Steam account, as when testing on one machine, need this raised.
+        /// </para>
+        /// </remarks>
+        public uint MaximumConnectionsPerSteamId = DefaultMaximumConnectionsPerSteamId;
+
+        /// <summary>
+        /// A check every client asking to connect passes before the engine hears of it, such as a ban list or lobby members only, or
+        /// <see langword="null"/> to accept anyone while the server has room.
+        /// </summary>
+        /// <remarks>
+        /// Called on the main thread, from inside Steam's callback pump. A refused client is closed with a reason it logs. A handler that
+        /// throws refuses the client. The host's own client, paired in process, never asks.
+        /// </remarks>
+        public ConnectingClientValidatorHandler ConnectingClientValidator;
+        /// <summary>
+        /// The former name of <see cref="ConnectingClientValidator"/>.
+        /// </summary>
+        [Obsolete("ConnectingClientFilter was renamed to ConnectingClientValidator; use ConnectingClientValidator instead.")]
+        public ConnectingClientFilterHandler ConnectingClientFilter
         {
-            uint sendRateKilobytesPerSecond = steamNetworkingTransport.SendRateKilobytesPerSecond;
+            get => ConnectingClientValidator is null ? null : new ConnectingClientFilterHandler(ConnectingClientValidator);
+            set => ConnectingClientValidator = value is null ? null : new ConnectingClientValidatorHandler(value);
+        }
 
-            List<SteamNetworkingConfigValue_t> options = new();
+        /// <summary>
+        /// The fake IP address and port Steam granted this server under <see cref="SteamAddressing.FakeIp"/>, which a client sets as
+        /// <see cref="RemoteAddress"/>, or <see langword="null"/> until Steam grants one.
+        /// </summary>
+        /// <remarks>Steam grants it a moment after the server starts, and logs it then. It stays with this process across restarts.</remarks>
+        public string HostedFakeAddress { get; internal set; }
+        /// <summary>
+        /// The former name of <see cref="HostedFakeAddress"/>.
+        /// </summary>
+        [Obsolete("ServerFakeAddress was renamed to HostedFakeAddress; use HostedFakeAddress instead.")]
+        public string ServerFakeAddress => HostedFakeAddress;
 
-            if (sendRateKilobytesPerSecond > 0)
+        /// <summary>
+        /// The Steam ID this peer's running server is reached at under <see cref="SteamAddressing.SteamId"/>, which a client sets as
+        /// <see cref="RemoteSteamId"/>, or <see cref="UnsetSteamId"/> while no server runs.
+        /// </summary>
+        public ulong HostedSteamId => ServerSocket is { State: LocalConnectionState.Connected } serverSocket && !SteamSocketsInterface.IsShutDown(serverSocket.IsGameServer) ? SteamSocketsInterface.GetSteamId(serverSocket.IsGameServer) : UnsetSteamId;
+        /// <summary>
+        /// The former name of <see cref="HostedSteamId"/>.
+        /// </summary>
+        [Obsolete("ServerSteamId was renamed to HostedSteamId; use HostedSteamId instead.")]
+        public ulong ServerSteamId => HostedSteamId;
+
+        /// <summary>
+        /// The default for <see cref="SendRateKilobytesPerSecond"/>, four mebibytes a second, well inside an ordinary home or mobile line.
+        /// </summary>
+        public const uint DefaultSendRateKilobytesPerSecond = 4_096;
+
+        /// <summary>
+        /// The default for <see cref="MaximumConnectionsPerSteamId"/>: one connection for each Steam account.
+        /// </summary>
+        public const uint DefaultMaximumConnectionsPerSteamId = 1;
+
+        /// <summary>
+        /// The value of <see cref="MaximumConnectionsPerSteamId"/> that lets one Steam account hold any number of connections.
+        /// </summary>
+        public const uint UnsetMaximumConnectionsPerSteamId = 0;
+
+        /// <summary>
+        /// The Steam ID that names no account: on <see cref="RemoteSteamId"/> it means this peer's own server, on
+        /// <see cref="ExpectedServerSteamId"/> that whichever server answers is accepted, and from <see cref="SteamIdChanged"/> it means a
+        /// client has left.
+        /// </summary>
+        public const ulong UnsetSteamId = 0;
+
+        /// <summary>
+        /// The launch-argument flag which sets <see cref="RemoteAddress"/>.
+        /// </summary>
+        public const string AddressArgument = "address";
+
+        /// <summary>
+        /// The launch-argument flag which sets <see cref="RemoteSteamId"/>.
+        /// </summary>
+        public const string SteamIdArgument = "steamid";
+
+        /// <summary>
+        /// Whether the client's last connect was closed by the far end before it opened, which is a peer saying it is not there or will
+        /// not have this one, as opposed to a peer that never answered.
+        /// </summary>
+        internal bool IsLastConnectRefused => ClientSocket is not null && ClientSocket.IsLastConnectRefused;
+
+        /// <summary>
+        /// The conditions Steam is asked to simulate, or <see langword="null"/> for none.
+        /// </summary>
+        private NetworkConditions? _networkConditions;
+
+        /// <summary>
+        /// Whether Steam's simulation holds conditions this transport set, so clearing them has something to undo.
+        /// </summary>
+        /// <remarks>Steam's simulation is process-wide, so a transport that never set any leaves whatever the game set alone.</remarks>
+        private bool _isNetworkSimulationApplied;
+
+        /// <summary>
+        /// The Steam ID of each client this peer knows of, by <see cref="Connection.Id"/>.
+        /// </summary>
+        private readonly Dictionary<uint, ulong> _steamIdsByConnectionId = new();
+
+        /// <summary>
+        /// The <see cref="Connection.Id"/> of each client this peer knows of, by Steam ID.
+        /// </summary>
+        /// <remarks>One account connected twice, which IP addressing allows, is held under its latest connection.</remarks>
+        private readonly Dictionary<ulong, uint> _connectionIdsBySteamId = new();
+
+        /// <summary>
+        /// The Steam ID of the account owning the game license each client plays on, by <see cref="Connection.Id"/>, for every client
+        /// Steam approved a ticket for on this server.
+        /// </summary>
+        private readonly Dictionary<uint, ulong> _licenseOwnerSteamIdsByConnectionId = new();
+
+        /// <summary>
+        /// Whether this transport is subscribed to the engine's events, so a second shutdown leaves them alone.
+        /// </summary>
+        private bool _isSubscribed;
+
+        /// <inheritdoc/>
+        /// <remarks>Also starts keeping the Steam ID of every client this peer learns of.</remarks>
+        public override async Task InitializeAsync(CoreManager coreManager, uint transportId)
+        {
+            await base.InitializeAsync(coreManager, transportId);
+
+            coreManager.ServerManager.ClientAuthenticated += ServerManager_OnClientAuthenticated;
+            coreManager.ServerManager.ClientDisconnecting += ServerManager_OnClientDisconnecting;
+            coreManager.ClientManager.LocalClientAuthenticated += ClientManager_OnLocalClientAuthenticated;
+            coreManager.TransportManager.ConnectionLocalStateChanged += TransportManager_OnConnectionLocalStateChanged;
+            coreManager.MessageManager.RegisterMessageHandler<SteamIdNotice>(OnSteamIdNoticeReceived);
+
+            _isSubscribed = true;
+        }
+
+        /// <summary>
+        /// Reads the Steam ID of a connected client.
+        /// </summary>
+        /// <param name="connectionId">The client's <see cref="Connection.Id"/>, such as a system's controlling connection.</param>
+        /// <param name="steamId">The client's Steam ID, as Steam authenticated its link.</param>
+        /// <returns>
+        /// True when this peer knows it: on a server for every authenticated client, and on a client for itself, or for every client while
+        /// the server has <see cref="ShareSteamIdsEnabled"/> on and has said so.
+        /// </returns>
+        public bool TryGetSteamId(uint connectionId, out ulong steamId) => _steamIdsByConnectionId.TryGetValue(connectionId, out steamId);
+
+        /// <summary>
+        /// Reads the Steam ID of a connected client.
+        /// </summary>
+        /// <param name="connection">The client's Connection, on any peer.</param>
+        /// <param name="steamId">The client's Steam ID, as Steam authenticated its link.</param>
+        /// <returns>True when this peer knows it, as for <see cref="TryGetSteamId(uint, out ulong)"/>.</returns>
+        public bool TryGetSteamId(Connection connection, out ulong steamId)
+        {
+            steamId = UnsetSteamId;
+
+            return connection is not null && TryGetSteamId(connection.Id, out steamId);
+        }
+
+        /// <summary>
+        /// Finds the Connection of the client playing as a Steam ID.
+        /// </summary>
+        /// <param name="steamId">The Steam ID to find.</param>
+        /// <param name="connection">This peer's Connection for that client.</param>
+        /// <returns>True when this peer knows the Steam ID and holds a Connection for its client.</returns>
+        public bool TryGetConnectionBySteamId(ulong steamId, out Connection connection)
+        {
+            connection = null;
+
+            return _connectionIdsBySteamId.TryGetValue(steamId, out uint connectionId) && CoreManager.TransportManager.TryGetConnection(connectionId, out connection);
+        }
+
+        /// <summary>
+        /// The former name of <see cref="TryGetConnectionBySteamId"/>.
+        /// </summary>
+        /// <param name="steamId">The Steam ID to find.</param>
+        /// <param name="connection">This peer's Connection for that client.</param>
+        /// <returns>True when this peer knows the Steam ID and holds a Connection for its client.</returns>
+        [Obsolete("TryGetConnection was renamed to TryGetConnectionBySteamId; use TryGetConnectionBySteamId instead.")]
+        public bool TryGetConnection(ulong steamId, out Connection connection) => TryGetConnectionBySteamId(steamId, out connection);
+
+        /// <summary>
+        /// Reads the Steam ID of the account that owns the game license a connected client plays on, which a ban list can check as well
+        /// as the client's own Steam ID.
+        /// </summary>
+        /// <param name="connectionId">The client's <see cref="Connection.Id"/>.</param>
+        /// <param name="licenseOwnerSteamId">
+        /// The license owner's Steam ID: the client's own, or under Family Sharing the account that lent it the game.
+        /// </param>
+        /// <returns>
+        /// True on a server running a <see cref="SteamTicketAuthenticator"/>, for each client Steam approved a ticket for. The host's own
+        /// client, admitted without a ticket, has none.
+        /// </returns>
+        /// <remarks>
+        /// Steam names the owner with its verdict on the ticket, and it is recorded before the client is approved, so a
+        /// <c>ServerManager.ClientAuthenticated</c> handler can already read it. A player borrowing the game plays under its own Steam ID, so
+        /// a ban list that checks Steam IDs alone lets a banned account come back by lending the game to another account.
+        /// </remarks>
+        public bool TryGetLicenseOwnerSteamId(uint connectionId, out ulong licenseOwnerSteamId) => _licenseOwnerSteamIdsByConnectionId.TryGetValue(connectionId, out licenseOwnerSteamId);
+
+        /// <summary>
+        /// Reads the Steam ID of the account that owns the game license a connected client plays on.
+        /// </summary>
+        /// <param name="connection">The client's Connection on this server.</param>
+        /// <param name="licenseOwnerSteamId">The license owner's Steam ID.</param>
+        /// <returns>True when this server knows it, as for <see cref="TryGetLicenseOwnerSteamId(uint, out ulong)"/>.</returns>
+        public bool TryGetLicenseOwnerSteamId(Connection connection, out ulong licenseOwnerSteamId)
+        {
+            licenseOwnerSteamId = UnsetSteamId;
+
+            return connection is not null && TryGetLicenseOwnerSteamId(connection.Id, out licenseOwnerSteamId);
+        }
+
+        /// <summary>
+        /// The former name of <see cref="TryGetLicenseOwnerSteamId(uint, out ulong)"/>.
+        /// </summary>
+        /// <param name="connectionId">The client's <see cref="Connection.Id"/>.</param>
+        /// <param name="ownerSteamId">The license owner's Steam ID.</param>
+        /// <returns>True when this server knows it.</returns>
+        [Obsolete("TryGetOwnerSteamId was renamed to TryGetLicenseOwnerSteamId; use TryGetLicenseOwnerSteamId instead.")]
+        public bool TryGetOwnerSteamId(uint connectionId, out ulong ownerSteamId) => TryGetLicenseOwnerSteamId(connectionId, out ownerSteamId);
+
+        /// <summary>
+        /// The former name of <see cref="TryGetLicenseOwnerSteamId(Connection, out ulong)"/>.
+        /// </summary>
+        /// <param name="connection">The client's Connection on this server.</param>
+        /// <param name="ownerSteamId">The license owner's Steam ID.</param>
+        /// <returns>True when this server knows it.</returns>
+        [Obsolete("TryGetOwnerSteamId was renamed to TryGetLicenseOwnerSteamId; use TryGetLicenseOwnerSteamId instead.")]
+        public bool TryGetOwnerSteamId(Connection connection, out ulong ownerSteamId) => TryGetLicenseOwnerSteamId(connection, out ownerSteamId);
+
+        /// <inheritdoc/>
+        /// <remarks>
+        /// <para>
+        /// Simulated by Steam itself, through its fake lag, loss, reordering and duplication, and can change mid-session. Steam applies them
+        /// on send, so latency set on two peers adds to the round trip twice. Jitter averages half of
+        /// <see cref="NetworkConditions.JitterMilliseconds"/> and never exceeds it, a reordered packet is held back 100 ms, and
+        /// <see cref="NetworkConditions.Seed"/> is ignored.
+        /// </para>
+        /// <para>
+        /// Steam keeps these for the whole process, so they apply to every Steam connection it has open, this transport's or not. A host's
+        /// own client, paired in process, never crosses Steam and is unaffected; test from a remote client.
+        /// </para>
+        /// </remarks>
+        public override void SetNetworkConditions(NetworkConditions? networkConditions)
+        {
+            _networkConditions = networkConditions;
+
+            ApplyNetworkConditions();
+        }
+
+        /// <inheritdoc/>
+        public override NetworkConditions? GetNetworkConditions() => _networkConditions;
+
+        /// <inheritdoc/>
+        /// <remarks>
+        /// Also clears Steam's simulated conditions when this transport set any, since Steam keeps them for the whole process, which in the
+        /// editor outlives the play session.
+        /// </remarks>
+        public override Task DeinitializeAsync()
+        {
+            if (_isNetworkSimulationApplied)
             {
-                int sendRateBytesPerSecond = (int)Math.Min(sendRateKilobytesPerSecond * 1_024UL, int.MaxValue);
+                SteamSocketsInterface.TryApplyNetworkConditions(isGameServer: false, networkConditions: default);
+                SteamSocketsInterface.TryApplyNetworkConditions(isGameServer: true, networkConditions: default);
 
-                options.Add(CreateInt32Option(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendRateMin, sendRateBytesPerSecond));
-                options.Add(CreateInt32Option(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendRateMax, sendRateBytesPerSecond));
+                _isNetworkSimulationApplied = false;
             }
 
-            // A Steam ID or fake IP link is a peer-to-peer link, which Steam may otherwise move to a direct route; an IP address is dialled as given.
-            if (steamNetworkingTransport.IsRelayOnlyEnabled && steamNetworkingTransport.Addressing is SteamAddressing.SteamId or SteamAddressing.FakeIp)
-                options.Add(CreateInt32Option(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable, Constants.k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Disable));
+            if (_isSubscribed)
+            {
+                CoreManager.ServerManager.ClientAuthenticated -= ServerManager_OnClientAuthenticated;
+                CoreManager.ServerManager.ClientDisconnecting -= ServerManager_OnClientDisconnecting;
+                CoreManager.ClientManager.LocalClientAuthenticated -= ClientManager_OnLocalClientAuthenticated;
+                CoreManager.TransportManager.ConnectionLocalStateChanged -= TransportManager_OnConnectionLocalStateChanged;
+                CoreManager.MessageManager.UnregisterMessageHandler<SteamIdNotice>(OnSteamIdNoticeReceived);
 
-            if (isServer)
-                options.Add(CreateInt32Option(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_RecvMaxMessageSize, GetMaximumClientPacketBytes(steamNetworkingTransport)));
+                _isSubscribed = false;
+            }
 
-            return options.ToArray();
+            ForgetAllSteamIds();
+
+            return base.DeinitializeAsync();
         }
 
-        /// <summary>
-        /// Returns the largest message a server accepts from a client: Synapse's most segments times the transmission unit.
-        /// </summary>
-        /// <param name="steamNetworkingTransport">The transport whose transmission unit is read.</param>
-        /// <returns>The limit, in bytes.</returns>
-        internal static int GetMaximumClientPacketBytes(SteamNetworkingTransport steamNetworkingTransport) => (int)Math.Min((long)MaximumClientPacketSegments * steamNetworkingTransport.Configuration.MaximumTransmissionUnit, int.MaxValue);
+        /// <inheritdoc/>
+        /// <remarks>Steam traffic is always a real network path, even between two clients on one machine, so the security checks stay on.</remarks>
+        public override bool IsLocalTransport() => false;
 
-        /// <summary>
-        /// Gives a connection its reliable and unreliable lanes, so unreliable state never waits behind a reliable burst queued in Steam.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="connection">The connection, which may still be connecting.</param>
-        /// <param name="lanePriorities">The priority of each lane, <see cref="LaneCount"/> long.</param>
-        /// <param name="laneWeights">The share of each lane, <see cref="LaneCount"/> long.</param>
-        internal static void ConfigureLanes(bool isGameServer, HSteamNetConnection connection, int[] lanePriorities, ushort[] laneWeights)
+        /// <inheritdoc/>
+        /// <remarks>Takes effect for connections accepted after the call, including on a server that is already running.</remarks>
+        public override void SetMaximumConnections(uint maximumConnections) => ServerConfiguration.MaximumConnections = maximumConnections;
+
+        /// <inheritdoc/>
+        /// <remarks>
+        /// Used only under <see cref="SteamAddressing.IpAddress"/>, and read when the server starts. Empty listens on every interface; a
+        /// value that is not an IP address fails the server start rather than this call.
+        /// </remarks>
+        public override bool SetBindAddress(string bindAddress)
         {
-            EResult result = isGameServer
-                ? SteamGameServerNetworkingSockets.ConfigureConnectionLanes(connection, LaneCount, lanePriorities, laneWeights)
-                : SteamNetworkingSockets.ConfigureConnectionLanes(connection, LaneCount, lanePriorities, laneWeights);
-
-            if (result is not EResult.k_EResultOK)
-                Logger<SteamNetworkingTransport>.LogError($"Steam could not give connection [{connection.m_HSteamNetConnection}] its lanes: [{result}]. Its unreliable packets will be refused.");
-        }
-
-        /// <summary>
-        /// Logs why Steam closed a link, which the engine's disconnect does not carry.
-        /// </summary>
-        /// <param name="connectionInfo">Steam's description of the closed link.</param>
-        /// <param name="subject">What the link was, starting the sentence.</param>
-        internal static void LogClosed(in SteamNetConnectionInfo_t connectionInfo, string subject) =>
-            Logger<SteamNetworkingTransport>.LogInformation($"{subject} closed: [{(ESteamNetConnectionEnd)connectionInfo.m_eEndReason}] [{connectionInfo.m_szEndDebug}].");
-
-        /// <summary>
-        /// Reads an IP address, with or without a port, into Steam's form.
-        /// </summary>
-        /// <param name="text">The address, such as <c>203.0.113.7</c>, <c>203.0.113.7:7777</c> or <c>[::1]:7777</c>. Empty means every interface, and <c>localhost</c> the loopback address.</param>
-        /// <param name="defaultPort">The port used when <paramref name="text"/> carries none.</param>
-        /// <param name="ipAddress">The address read.</param>
-        /// <returns>True when <paramref name="text"/> was an address. Host names are not looked up.</returns>
-        internal static bool TryParseIpAddress(string text, ushort defaultPort, out SteamNetworkingIPAddr ipAddress)
-        {
-            ipAddress = new();
-            ipAddress.Clear();
-
-            if (string.Equals(text, "localhost", StringComparison.OrdinalIgnoreCase))
-                ipAddress.SetIPv6LocalHost();
-            else if (!string.IsNullOrEmpty(text) && !ipAddress.ParseString(text))
-                return false;
-
-            if (ipAddress.m_port == 0)
-                ipAddress.m_port = defaultPort;
+            Configuration.BindAddress = bindAddress;
 
             return true;
         }
 
         /// <summary>
-        /// Closes a listen socket.
+        /// Reads Steam's live status of the link carrying a Connection: its ping, quality, rates and what is queued on it.
         /// </summary>
-        internal static void CloseListenSocket(bool isGameServer, HSteamListenSocket listenSocket)
+        /// <param name="connection">A remote client on this peer's server, or, on a client, its link to the server.</param>
+        /// <param name="linkStatus">The status, when there is a Steam link to read.</param>
+        /// <returns>True when the Connection rides a Steam link. A host's own client, paired in process, has none.</returns>
+        /// <remarks>
+        /// Steamworks.NET allocates a little marshalling each call, so read it at a display's pace, such as a few times a second, rather
+        /// than every frame.
+        /// </remarks>
+        public bool TryGetLinkStatus(Connection connection, out SteamLinkStatus linkStatus)
         {
-            if (isGameServer)
-                SteamGameServerNetworkingSockets.CloseListenSocket(listenSocket);
-            else
-                SteamNetworkingSockets.CloseListenSocket(listenSocket);
-        }
+            if (ClientSocket is not null && ClientSocket.TryGetLinkStatus(connection, out linkStatus))
+                return true;
 
-        /// <summary>
-        /// Creates a poll group, which lets every accepted connection be read with one call.
-        /// </summary>
-        internal static HSteamNetPollGroup CreatePollGroup(bool isGameServer) => isGameServer ? SteamGameServerNetworkingSockets.CreatePollGroup() : SteamNetworkingSockets.CreatePollGroup();
+            if (ServerSocket is not null && ServerSocket.TryGetLinkStatus(connection, out linkStatus))
+                return true;
 
-        /// <summary>
-        /// Destroys a poll group.
-        /// </summary>
-        internal static void DestroyPollGroup(bool isGameServer, HSteamNetPollGroup pollGroup)
-        {
-            if (isGameServer)
-                SteamGameServerNetworkingSockets.DestroyPollGroup(pollGroup);
-            else
-                SteamNetworkingSockets.DestroyPollGroup(pollGroup);
-        }
-
-        /// <summary>
-        /// Moves a connection into a poll group, bringing any messages it has already received with it.
-        /// </summary>
-        internal static void SetConnectionPollGroup(bool isGameServer, HSteamNetConnection connection, HSteamNetPollGroup pollGroup)
-        {
-            if (isGameServer)
-                SteamGameServerNetworkingSockets.SetConnectionPollGroup(connection, pollGroup);
-            else
-                SteamNetworkingSockets.SetConnectionPollGroup(connection, pollGroup);
-        }
-
-        /// <summary>
-        /// Accepts a connection a peer is making to a listen socket.
-        /// </summary>
-        internal static EResult AcceptConnection(bool isGameServer, HSteamNetConnection connection) => isGameServer ? SteamGameServerNetworkingSockets.AcceptConnection(connection) : SteamNetworkingSockets.AcceptConnection(connection);
-
-        /// <summary>
-        /// Closes a connection and frees its handle.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="connection">The connection to close.</param>
-        /// <param name="reason">Why, which the far end logs when it learns of the close, or <see langword="null"/> for a handle the far end already closed.</param>
-        /// <param name="isLingerEnabled">True to keep sending reliable data already queued before the connection closes.</param>
-        internal static void CloseConnection(bool isGameServer, HSteamNetConnection connection, string reason, bool isLingerEnabled)
-        {
-            if (isGameServer)
-                SteamGameServerNetworkingSockets.CloseConnection(connection, ApplicationCloseReason, reason, isLingerEnabled);
-            else
-                SteamNetworkingSockets.CloseConnection(connection, ApplicationCloseReason, reason, isLingerEnabled);
-        }
-
-        /// <summary>
-        /// Reads the identity Steam authenticated for the far end of a connection.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="connection">The connection.</param>
-        /// <param name="remoteIdentity">The far end's identity, when Steam knows the connection.</param>
-        /// <returns>True when Steam described the connection.</returns>
-        internal static bool TryGetRemoteIdentity(bool isGameServer, HSteamNetConnection connection, out SteamNetworkingIdentity remoteIdentity)
-        {
-            SteamNetConnectionInfo_t connectionInfo;
-            bool isKnown = isGameServer ? SteamGameServerNetworkingSockets.GetConnectionInfo(connection, out connectionInfo) : SteamNetworkingSockets.GetConnectionInfo(connection, out connectionInfo);
-            remoteIdentity = connectionInfo.m_identityRemote;
-
-            return isKnown;
-        }
-
-        /// <summary>
-        /// Opens a connection to a peer by its Steam identity.
-        /// </summary>
-        /// <param name="remoteSteamId">The peer's Steam ID.</param>
-        /// <param name="options">The settings the connection is opened with, or <see langword="null"/> for Steam's own.</param>
-        internal static HSteamNetConnection ConnectP2P(ulong remoteSteamId, SteamNetworkingConfigValue_t[] options)
-        {
-            SteamNetworkingIdentity remoteIdentity = new();
-            remoteIdentity.SetSteamID64(remoteSteamId);
-
-            return SteamNetworkingSockets.ConnectP2P(ref remoteIdentity, 0, GetOptionCount(options), options);
-        }
-
-        /// <summary>
-        /// Opens a connection to a peer by IP address and port.
-        /// </summary>
-        /// <param name="remoteAddress">The peer's address and port.</param>
-        /// <param name="options">The settings the connection is opened with, or <see langword="null"/> for Steam's own.</param>
-        internal static HSteamNetConnection ConnectByIPAddress(ref SteamNetworkingIPAddr remoteAddress, SteamNetworkingConfigValue_t[] options) => SteamNetworkingSockets.ConnectByIPAddress(ref remoteAddress, GetOptionCount(options), options);
-
-        /// <summary>
-        /// Allocates a native message with a payload buffer of the given size, for <see cref="SendMessages"/> to take.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="size">The payload's length, in bytes.</param>
-        /// <returns>The message, which Steam frees once it is sent.</returns>
-        internal static IntPtr AllocateMessage(bool isGameServer, int size) => isGameServer ? SteamGameServerNetworkingUtils.AllocateMessage(size) : SteamNetworkingUtils.AllocateMessage(size);
-
-        /// <summary>
-        /// Hands Steam native messages to send, each naming its connection, flags and lane. Steam owns every message afterwards, whether
-        /// sent or refused.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="messages">The messages.</param>
-        /// <param name="results">Filled with each message's number, or its negated <see cref="EResult"/> when refused.</param>
-        internal static void SendMessages(bool isGameServer, IntPtr[] messages, long[] results)
-        {
-            if (isGameServer)
-                SteamGameServerNetworkingSockets.SendMessages(messages.Length, messages, results, bDeleteFailedMessages: true);
-            else
-                SteamNetworkingSockets.SendMessages(messages.Length, messages, results, bDeleteFailedMessages: true);
-        }
-
-        /// <summary>
-        /// Takes up to <paramref name="messages"/>.Length waiting messages from every connection in a poll group.
-        /// </summary>
-        internal static int ReceiveMessagesOnPollGroup(bool isGameServer, HSteamNetPollGroup pollGroup, IntPtr[] messages) => isGameServer ? SteamGameServerNetworkingSockets.ReceiveMessagesOnPollGroup(pollGroup, messages, messages.Length) : SteamNetworkingSockets.ReceiveMessagesOnPollGroup(pollGroup, messages, messages.Length);
-
-        /// <summary>
-        /// Takes up to <paramref name="messages"/>.Length waiting messages from one connection.
-        /// </summary>
-        internal static int ReceiveMessagesOnConnection(bool isGameServer, HSteamNetConnection connection, IntPtr[] messages) => isGameServer ? SteamGameServerNetworkingSockets.ReceiveMessagesOnConnection(connection, messages, messages.Length) : SteamNetworkingSockets.ReceiveMessagesOnConnection(connection, messages, messages.Length);
-
-        /// <summary>
-        /// Reads Steam's live status of one connection.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="connection">The connection, or invalid for none.</param>
-        /// <param name="linkStatus">The status, when Steam reported one.</param>
-        /// <returns>True when Steam reported the connection's status; false for an invalid connection, or once Steam has shut down.</returns>
-        internal static bool TryGetLinkStatus(bool isGameServer, HSteamNetConnection connection, out SteamLinkStatus linkStatus)
-        {
             linkStatus = default;
 
-            if (connection == HSteamNetConnection.Invalid || IsShutDown(isGameServer))
-                return false;
-
-            SteamNetConnectionRealTimeStatus_t realTimeStatus = default;
-            SteamNetConnectionRealTimeLaneStatus_t laneStatus = default;
-
-            EResult result = isGameServer
-                ? SteamGameServerNetworkingSockets.GetConnectionRealTimeStatus(connection, ref realTimeStatus, nLanes: 0, ref laneStatus)
-                : SteamNetworkingSockets.GetConnectionRealTimeStatus(connection, ref realTimeStatus, nLanes: 0, ref laneStatus);
-
-            if (result is not EResult.k_EResultOK)
-                return false;
-
-            linkStatus = new(in realTimeStatus);
-
-            return true;
+            return false;
         }
 
         /// <summary>
-        /// Creates the status callback for the chosen interface, which Steam raises from inside its own callback pump.
+        /// Asks <see cref="ConnectingClientValidator"/> whether a client asking to connect may go on.
         /// </summary>
-        internal static Callback<SteamNetConnectionStatusChangedCallback_t> CreateStatusCallback(bool isGameServer, Callback<SteamNetConnectionStatusChangedCallback_t>.DispatchDelegate handler) => isGameServer ? Callback<SteamNetConnectionStatusChangedCallback_t>.CreateGameServer(handler) : Callback<SteamNetConnectionStatusChangedCallback_t>.Create(handler);
-
-        /// <summary>
-        /// Writes simulated network conditions into the chosen interface's process-wide fake lag, loss, reordering and duplication.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="networkConditions">The conditions; the default value simulates nothing.</param>
-        /// <returns>True when the interface was up and took them; false before Steam starts or once it has shut down.</returns>
-        /// <remarks>
-        /// Steam simulates on send only, so latency set on both peers adds to the round trip twice. Jitter follows Steam's own spread,
-        /// averaging half of <see cref="NetworkConditions.JitterMilliseconds"/> and never above it, and a reordered packet is held back
-        /// <see cref="ReorderDelayMilliseconds"/>. <see cref="NetworkConditions.Seed"/> is ignored, since Steam draws its own choices.
-        /// </remarks>
-        internal static bool TryApplyNetworkConditions(bool isGameServer, NetworkConditions networkConditions)
+        /// <param name="steamId">Who is asking.</param>
+        /// <returns>True when there is no filter or it accepted the client; false when it refused or threw.</returns>
+        internal bool IsConnectingClientAllowed(ulong steamId)
         {
-            if (IsShutDown(isGameServer))
-                return false;
+            ConnectingClientValidatorHandler connectingClientValidator = ConnectingClientValidator;
 
-            float jitterMilliseconds = networkConditions.JitterMilliseconds;
-            IntPtr valuePointer = Marshal.AllocHGlobal(sizeof(int));
+            if (connectingClientValidator is null)
+                return true;
 
             try
             {
-                SetGlobalInt32(isGameServer, valuePointer, ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketLag_Send, (int)Math.Min(networkConditions.LatencyMilliseconds, int.MaxValue));
-                SetGlobalFloat(isGameServer, valuePointer, ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketJitter_Send_Avg, jitterMilliseconds / 2f);
-                SetGlobalFloat(isGameServer, valuePointer, ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketJitter_Send_Max, jitterMilliseconds);
-                SetGlobalFloat(isGameServer, valuePointer, ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketJitter_Send_Pct, jitterMilliseconds > 0f ? 100f : 0f);
-                SetGlobalFloat(isGameServer, valuePointer, ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketLoss_Send, networkConditions.PacketLossChance * 100f);
-                SetGlobalFloat(isGameServer, valuePointer, ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketReorder_Send, networkConditions.OutOfOrderChance * 100f);
-                SetGlobalInt32(isGameServer, valuePointer, ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketReorder_Time, ReorderDelayMilliseconds);
-                SetGlobalFloat(isGameServer, valuePointer, ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_FakePacketDup_Send, networkConditions.DuplicateChance * 100f);
+                return connectingClientValidator(steamId);
             }
-            finally
+            catch (Exception exception)
             {
-                Marshal.FreeHGlobal(valuePointer);
+                Logger<SteamSockets>.LogError($"The [{nameof(ConnectingClientValidator)}] threw, so Steam client [{steamId}] was refused: [{exception}].");
+
+                return false;
             }
+        }
+
+        /// <summary>
+        /// Raises <see cref="SendFailed"/>, keeping a handler that throws from breaking the send it was raised from.
+        /// </summary>
+        /// <param name="invoker">Which side of this transport was sending.</param>
+        /// <param name="connection">Who the packet was for.</param>
+        /// <param name="channel">The channel it was sent on.</param>
+        /// <param name="result">Steam's reason for refusing it.</param>
+        internal void NotifySendFailed(Invoker invoker, Connection connection, Channel channel, EResult result)
+        {
+            try
+            {
+                SendFailed?.Invoke(invoker, connection, channel, result);
+            }
+            catch (Exception exception)
+            {
+                Logger<SteamSockets>.LogError($"A [{nameof(SendFailed)}] handler threw: [{exception}].");
+            }
+        }
+
+        /// <summary>
+        /// Records the account Steam named as owning the game license of a client whose ticket it approved.
+        /// </summary>
+        /// <param name="connectionId">The client's <see cref="Connection.Id"/>.</param>
+        /// <param name="licenseOwnerSteamId">The license owner's Steam ID, from Steam's verdict on the client's ticket.</param>
+        internal void RecordLicenseOwnerSteamId(uint connectionId, ulong licenseOwnerSteamId) => _licenseOwnerSteamIdsByConnectionId[connectionId] = licenseOwnerSteamId;
+
+        /// <summary>
+        /// Writes the conditions set through <see cref="SetNetworkConditions"/> into Steam's simulation on each interface that is up.
+        /// </summary>
+        /// <remarks>
+        /// Called again at each server and client start, since an interface can come up after the conditions were set. Does nothing while
+        /// no conditions were ever set, so a game's own simulation settings are kept.
+        /// </remarks>
+        internal void ApplyNetworkConditions()
+        {
+            if (_networkConditions is null && !_isNetworkSimulationApplied)
+                return;
+
+            NetworkConditions networkConditions = _networkConditions ?? default;
+            bool isClientApplied = SteamSocketsInterface.TryApplyNetworkConditions(isGameServer: false, networkConditions);
+            bool isGameServerApplied = SteamSocketsInterface.TryApplyNetworkConditions(isGameServer: true, networkConditions);
+
+            if (isClientApplied || isGameServerApplied)
+                _isNetworkSimulationApplied = _networkConditions is not null;
+        }
+
+        /// <inheritdoc/>
+        /// <remarks>Adds <see cref="AddressArgument"/> and <see cref="SteamIdArgument"/>, which set where the client connects.</remarks>
+        protected override void OnApplyCommandLineArguments(CommandLineArguments commandLineArguments)
+        {
+            base.OnApplyCommandLineArguments(commandLineArguments);
+
+            if (commandLineArguments.TryGetValue(AddressArgument, out string address))
+                RemoteAddress = address;
+
+            if (!commandLineArguments.TryGetValue(SteamIdArgument, out string steamIdText))
+                return;
+
+            if (ulong.TryParse(steamIdText, out ulong steamId))
+                RemoteSteamId = steamId;
+            else
+                Logger<SteamSockets>.LogError($"The launch argument [{SteamIdArgument}] value [{steamIdText}] is not a Steam ID.");
+        }
+
+        /// <summary>
+        /// Records an authenticated client's Steam ID on the server, and tells the other clients when <see cref="ShareSteamIdsEnabled"/> is on.
+        /// </summary>
+        /// <param name="connection">The client.</param>
+        /// <remarks>A client's address on this transport is the Steam ID Steam authenticated for its link.</remarks>
+        private void ServerManager_OnClientAuthenticated(Connection connection)
+        {
+            if (connection.Transport != this || !ulong.TryParse(connection.RemoteAddress, out ulong steamId) || steamId == UnsetSteamId)
+                return;
+
+            uint connectionId = connection.Id;
+
+            RecordSteamId(connectionId, steamId);
+
+            if (!ShareSteamIdsEnabled)
+                return;
+
+            CoreManager.ServerManager.SendMessageExcept(Channel.Reliable, new SteamIdNotice { ConnectionId = connectionId, SteamId = steamId }, connection);
+
+            // The host's own client reads this peer's records directly.
+            if (IsOwnClientConnection(connection))
+                return;
+
+            foreach (KeyValuePair<uint, ulong> steamIdByConnectionId in _steamIdsByConnectionId)
+                connection.SendMessage(Channel.Reliable, new SteamIdNotice { ConnectionId = steamIdByConnectionId.Key, SteamId = steamIdByConnectionId.Value });
+        }
+
+        /// <summary>
+        /// Forgets a departing client's Steam ID and license owner on the server, and tells the remaining clients it left.
+        /// </summary>
+        /// <param name="connection">The departing client.</param>
+        private void ServerManager_OnClientDisconnecting(Connection connection)
+        {
+            // Forgotten on every departure: a client whose approval arrived while a kick was pending was never announced, so it holds an owner here and no Steam ID.
+            _licenseOwnerSteamIdsByConnectionId.Remove(connection.Id);
+
+            if (!TryForgetSteamId(connection.Id))
+                return;
+
+            // The server's stop walks its clients too, and by then there is nobody left to tell.
+            if (ShareSteamIdsEnabled && CoreManager.TransportManager.IsServerStarted)
+                CoreManager.ServerManager.SendMessageExcept(Channel.Reliable, new SteamIdNotice { ConnectionId = connection.Id, SteamId = UnsetSteamId }, connection);
+        }
+
+        /// <summary>
+        /// Records this client's own Steam ID once the server has given its Connection an id.
+        /// </summary>
+        /// <param name="localClientConnection">This peer's own client Connection.</param>
+        /// <remarks>A host skips it, since its server recorded the same client when it authenticated.</remarks>
+        private void ClientManager_OnLocalClientAuthenticated(Connection localClientConnection)
+        {
+            if (localClientConnection.Transport == this && !CoreManager.TransportManager.IsServerStarted)
+                RecordSteamId(localClientConnection.Id, SteamSocketsInterface.GetSteamId(isGameServer: false));
+        }
+
+        /// <summary>
+        /// Applies the server's word about a client's Steam ID.
+        /// </summary>
+        /// <param name="messageContext">The context the notice arrived in.</param>
+        /// <param name="steamIdNotice">The notice.</param>
+        /// <remarks>Only the server may say who a client is; a notice from a client would let it claim another player's account.</remarks>
+        private void OnSteamIdNoticeReceived(in MessageContext messageContext, SteamIdNotice steamIdNotice)
+        {
+            if (!messageContext.IsSenderServer || CoreManager.TransportManager.IsServerStarted)
+                return;
+
+            if (steamIdNotice.SteamId == UnsetSteamId)
+                TryForgetSteamId(steamIdNotice.ConnectionId);
+            else
+                RecordSteamId(steamIdNotice.ConnectionId, steamIdNotice.SteamId);
+        }
+
+        /// <summary>
+        /// Forgets every Steam ID when this peer's session ends.
+        /// </summary>
+        /// <param name="connectionStateChange">The state change that was raised.</param>
+        /// <remarks>A host whose client half drops keeps its server's records.</remarks>
+        private void TransportManager_OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
+        {
+            if (connectionStateChange.IsRemoteStateChange || connectionStateChange.Connection.LocalState is not LocalConnectionState.Disconnected)
+                return;
+
+            if (connectionStateChange.Invoker is Invoker.Server || !CoreManager.TransportManager.IsServerStarted)
+                ForgetAllSteamIds();
+        }
+
+        /// <summary>
+        /// Records a client's Steam ID and reports it, unless this peer already holds that value.
+        /// </summary>
+        /// <param name="connectionId">The client's <see cref="Connection.Id"/>.</param>
+        /// <param name="steamId">The client's Steam ID.</param>
+        private void RecordSteamId(uint connectionId, ulong steamId)
+        {
+            if (_steamIdsByConnectionId.TryGetValue(connectionId, out ulong recordedSteamId) && recordedSteamId == steamId)
+                return;
+
+            _steamIdsByConnectionId[connectionId] = steamId;
+            _connectionIdsBySteamId[steamId] = connectionId;
+
+            InvokeSteamIdChanged(connectionId, steamId);
+        }
+
+        /// <summary>
+        /// Forgets a client's Steam ID and reports that it left.
+        /// </summary>
+        /// <param name="connectionId">The client's <see cref="Connection.Id"/>.</param>
+        /// <returns>True when this peer held a Steam ID for the client.</returns>
+        private bool TryForgetSteamId(uint connectionId)
+        {
+            if (!_steamIdsByConnectionId.Remove(connectionId, out ulong steamId))
+                return false;
+
+            // One account connected twice is held under its latest connection, which an earlier one leaving must not remove.
+            if (_connectionIdsBySteamId.TryGetValue(steamId, out uint recordedConnectionId) && recordedConnectionId == connectionId)
+                _connectionIdsBySteamId.Remove(steamId);
+
+            InvokeSteamIdChanged(connectionId, UnsetSteamId);
 
             return true;
         }
 
         /// <summary>
-        /// Returns how many settings a list holds, zero for none.
+        /// Drops every Steam ID this peer holds, without reporting them.
         /// </summary>
-        private static int GetOptionCount(SteamNetworkingConfigValue_t[] options) => options?.Length ?? 0;
+        private void ForgetAllSteamIds()
+        {
+            _steamIdsByConnectionId.Clear();
+            _connectionIdsBySteamId.Clear();
+            _licenseOwnerSteamIdsByConnectionId.Clear();
+        }
 
         /// <summary>
-        /// Builds one whole-number setting.
+        /// Raises <see cref="SteamIdChanged"/>, keeping a handler that throws from breaking the engine event it was raised from.
         /// </summary>
-        private static SteamNetworkingConfigValue_t CreateInt32Option(ESteamNetworkingConfigValue configValue, int value)
+        /// <param name="connectionId">The client's <see cref="Connection.Id"/>.</param>
+        /// <param name="steamId">The client's Steam ID, or <see cref="UnsetSteamId"/> when it left.</param>
+        private void InvokeSteamIdChanged(uint connectionId, ulong steamId)
         {
-            SteamNetworkingConfigValue_t option = new()
+            try
             {
-                m_eValue = configValue,
-                m_eDataType = ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32,
-            };
-            option.m_val.m_int32 = value;
-
-            return option;
-        }
-
-        /// <summary>
-        /// Sets one process-wide whole-number setting on the chosen interface.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="valuePointer">Four bytes of native memory the value is written through.</param>
-        /// <param name="configValue">The setting.</param>
-        /// <param name="value">Its value.</param>
-        private static void SetGlobalInt32(bool isGameServer, IntPtr valuePointer, ESteamNetworkingConfigValue configValue, int value)
-        {
-            Marshal.WriteInt32(valuePointer, value);
-            SetGlobal(isGameServer, valuePointer, configValue, ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32);
-        }
-
-        /// <summary>
-        /// Sets one process-wide decimal setting on the chosen interface.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="valuePointer">Four bytes of native memory the value is written through.</param>
-        /// <param name="configValue">The setting.</param>
-        /// <param name="value">Its value.</param>
-        private static void SetGlobalFloat(bool isGameServer, IntPtr valuePointer, ESteamNetworkingConfigValue configValue, float value)
-        {
-            Marshal.WriteInt32(valuePointer, BitConverter.SingleToInt32Bits(value));
-            SetGlobal(isGameServer, valuePointer, configValue, ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Float);
-        }
-
-        /// <summary>
-        /// Hands Steam one process-wide setting already written to native memory.
-        /// </summary>
-        /// <param name="isGameServer">True for the game server interface.</param>
-        /// <param name="valuePointer">The native memory holding the value.</param>
-        /// <param name="configValue">The setting.</param>
-        /// <param name="dataType">The value's type.</param>
-        private static void SetGlobal(bool isGameServer, IntPtr valuePointer, ESteamNetworkingConfigValue configValue, ESteamNetworkingConfigDataType dataType)
-        {
-            bool isAccepted = isGameServer
-                ? SteamGameServerNetworkingUtils.SetConfigValue(configValue, ESteamNetworkingConfigScope.k_ESteamNetworkingConfig_Global, IntPtr.Zero, dataType, valuePointer)
-                : SteamNetworkingUtils.SetConfigValue(configValue, ESteamNetworkingConfigScope.k_ESteamNetworkingConfig_Global, IntPtr.Zero, dataType, valuePointer);
-
-            if (!isAccepted)
-                Logger<SteamNetworkingTransport>.LogWarning($"Steam refused the setting [{configValue}], so it is not simulated.");
+                SteamIdChanged?.Invoke(connectionId, steamId);
+            }
+            catch (Exception exception)
+            {
+                Logger<SteamSockets>.LogError($"A [{nameof(SteamIdChanged)}] handler threw: [{exception}].");
+            }
         }
     }
 }

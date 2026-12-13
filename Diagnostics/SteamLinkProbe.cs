@@ -54,7 +54,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// The transport carrying the link, once added.
         /// </summary>
-        private SteamNetworkingTransport _steamNetworkingTransport;
+        private SteamSockets _steamSockets;
         /// <summary>
         /// The engine this probes through.
         /// </summary>
@@ -134,31 +134,31 @@ namespace Nucleus.Integrations.Unity.Transports
 
             foreach (Transport transport in _unityCoreManager.CoreManager.TransportManager.Transports)
             {
-                if (transport is SteamNetworkingTransport steamNetworkingTransport)
-                    _steamNetworkingTransport = steamNetworkingTransport;
+                if (transport is SteamSockets steamSockets)
+                    _steamSockets = steamSockets;
             }
 
-            if (_steamNetworkingTransport is null)
+            if (_steamSockets is null)
             {
                 Debug.LogError("[SteamLinkProbe] No Steam transport was added. Make the SteamTransport the only NetworkTransport on this GameObject and its children.");
 
                 return;
             }
 
-            _steamNetworkingTransport.SendFailed += SteamNetworkingTransport_OnSendFailed;
+            _steamSockets.SendFailed += SteamSockets_OnSendFailed;
             _unityCoreManager.CoreManager.TransportManager.ConnectionLocalStateChanged += TransportManager_OnConnectionLocalStateChanged;
             _unityCoreManager.CoreManager.ClientManager.LocalClientAuthenticated += ClientManager_OnLocalClientAuthenticated;
             _unityCoreManager.CoreManager.MessageManager.RegisterMessageHandler<SteamLinkProbeMessage>(OnProbeReceived);
 
             if (_role is SteamLinkProbeRole.Host)
             {
-                Debug.Log($"[SteamLinkProbe] Hosting as Steam ID [{SteamUser.GetSteamID().m_SteamID}] over [{_steamNetworkingTransport.Addressing}]. Give this ID to the client.");
+                Debug.Log($"[SteamLinkProbe] Hosting as Steam ID [{SteamUser.GetSteamID().m_SteamID}] over [{_steamSockets.Addressing}]. Give this ID to the client.");
 
                 await unityTransportManager.StartHostAsync();
             }
             else
             {
-                Debug.Log($"[SteamLinkProbe] Connecting as Steam ID [{SteamUser.GetSteamID().m_SteamID}] to host [{_hostSteamId}] over [{_steamNetworkingTransport.Addressing}].");
+                Debug.Log($"[SteamLinkProbe] Connecting as Steam ID [{SteamUser.GetSteamID().m_SteamID}] to host [{_hostSteamId}] over [{_steamSockets.Addressing}].");
 
                 await unityTransportManager.StartClientAsync();
             }
@@ -197,8 +197,8 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         private void OnDestroy()
         {
-            if (_steamNetworkingTransport is not null)
-                _steamNetworkingTransport.SendFailed -= SteamNetworkingTransport_OnSendFailed;
+            if (_steamSockets is not null)
+                _steamSockets.SendFailed -= SteamSockets_OnSendFailed;
 
             if (_unityCoreManager != null && _unityCoreManager.CoreManager is not null)
             {
@@ -306,7 +306,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <param name="connection">Who the packet was for.</param>
         /// <param name="channel">The channel it was sent on.</param>
         /// <param name="result">Steam's reason.</param>
-        private void SteamNetworkingTransport_OnSendFailed(Invoker invoker, Connection connection, Channel channel, EResult result)
+        private void SteamSockets_OnSendFailed(Invoker invoker, Connection connection, Channel channel, EResult result)
         {
             _sendFailedCount++;
 

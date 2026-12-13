@@ -22,7 +22,7 @@ namespace Nucleus.Integrations.Unity.Tests
     /// Live coverage of the Steam transport outliving Steam: a game that shuts Steam down while a server and a client are still up.
     /// </summary>
     /// <remarks>
-    /// Kept apart from <see cref="SteamNetworkingTransportPlayTests"/> because its case shuts Steam down, which every other case needs up.
+    /// Kept apart from <see cref="SteamSocketsPlayTests"/> because its case shuts Steam down, which every other case needs up.
     /// Needs the Steam client running and signed in, and a <c>steam_appid.txt</c> in the project folder; without them the case is ignored.
     /// </remarks>
     public class SteamShutdownPlayTests
@@ -149,9 +149,9 @@ namespace Nucleus.Integrations.Unity.Tests
         /// <param name="port">The port the peer listens on or connects to.</param>
         private static void UseIpAddressing(UnityCoreManager unityCoreManager, ushort port)
         {
-            SteamNetworkingTransport steamNetworkingTransport = (SteamNetworkingTransport)unityCoreManager.CoreManager.TransportManager.Transports[0];
-            steamNetworkingTransport.Addressing = SteamAddressing.IpAddress;
-            steamNetworkingTransport.Configuration.Port = port;
+            SteamSockets steamSockets = (SteamSockets)unityCoreManager.CoreManager.TransportManager.Transports[0];
+            steamSockets.Addressing = SteamAddressing.IpAddress;
+            steamSockets.Configuration.Port = port;
         }
 
         /// <summary>

@@ -7,7 +7,7 @@ namespace Nucleus.Integrations.Unity.Transports
 {
     /// <summary>
     /// The server's word to a client that a connected client has a Steam ID, or has left, sent while
-    /// <see cref="SteamNetworkingTransport.ShareSteamIdsEnabled"/> is on.
+    /// <see cref="SteamSockets.ShareSteamIdsEnabled"/> is on.
     /// </summary>
     [NetworkType]
     public struct SteamIdNotice : IMessage
@@ -21,7 +21,7 @@ namespace Nucleus.Integrations.Unity.Transports
         public uint ConnectionId;
 
         /// <summary>
-        /// The client's Steam ID as Steam authenticated its link, or <see cref="SteamNetworkingTransport.UnsetSteamId"/> when the client
+        /// The client's Steam ID as Steam authenticated its link, or <see cref="SteamSockets.UnsetSteamId"/> when the client
         /// has left.
         /// </summary>
         public ulong SteamId;

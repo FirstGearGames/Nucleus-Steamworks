@@ -68,9 +68,9 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         /// </summary>
         private Callback<PersonaStateChange_t> _personaStateChangeCallback;
         /// <summary>
-        /// The transport whose <see cref="SteamNetworkingTransport.SteamIdChanged"/> the server follows for the controller, or null while it follows none.
+        /// The transport whose <see cref="SteamSockets.SteamIdChanged"/> the server follows for the controller, or null while it follows none.
         /// </summary>
-        private SteamNetworkingTransport _followedSteamNetworkingTransport;
+        private SteamSockets _followedSteamSockets;
         /// <summary>
         /// The name drawn on the tag, empty while there is none to show.
         /// </summary>
@@ -144,7 +144,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         /// <remarks>
         /// The server knows every client's Steam ID, the host's own included, so this works whether or not the transport shares them with
         /// clients. A player spawner that assigns control when the client authenticates can run before the transport records that
-        /// client's Steam ID, so the server also follows <see cref="SteamNetworkingTransport.SteamIdChanged"/> while a Steam client controls the object.
+        /// client's Steam ID, so the server also follows <see cref="SteamSockets.SteamIdChanged"/> while a Steam client controls the object.
         /// </remarks>
         protected override void OnControllerChanged(Connection previousControllerConnection, Connection currentControllerConnection)
         {
@@ -153,17 +153,17 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
 
             StopFollowingSteamIds();
 
-            if (currentControllerConnection?.Transport is not SteamNetworkingTransport steamNetworkingTransport)
+            if (currentControllerConnection?.Transport is not SteamSockets steamSockets)
             {
-                Component.SteamId.Value = SteamNetworkingTransport.UnsetSteamId;
+                Component.SteamId.Value = SteamSockets.UnsetSteamId;
 
                 return;
             }
 
-            _followedSteamNetworkingTransport = steamNetworkingTransport;
-            steamNetworkingTransport.SteamIdChanged += OnSteamIdChanged;
+            _followedSteamSockets = steamSockets;
+            steamSockets.SteamIdChanged += OnSteamIdChanged;
 
-            Component.SteamId.Value = steamNetworkingTransport.TryGetSteamId(currentControllerConnection, out ulong steamId) ? steamId : SteamNetworkingTransport.UnsetSteamId;
+            Component.SteamId.Value = steamSockets.TryGetSteamId(currentControllerConnection, out ulong steamId) ? steamId : SteamSockets.UnsetSteamId;
         }
 
         /// <summary>
@@ -187,7 +187,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         /// Writes the controller's Steam ID on the server once the transport records it.
         /// </summary>
         /// <param name="connectionId">The <see cref="Connection.Id"/> of the client.</param>
-        /// <param name="steamId">The client's Steam ID, or <see cref="SteamNetworkingTransport.UnsetSteamId"/> when the client has left.</param>
+        /// <param name="steamId">The client's Steam ID, or <see cref="SteamSockets.UnsetSteamId"/> when the client has left.</param>
         private void OnSteamIdChanged(uint connectionId, ulong steamId)
         {
             if (connectionId == NetworkSystem.ControllerConnectionId)
@@ -199,11 +199,11 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         /// </summary>
         private void StopFollowingSteamIds()
         {
-            if (_followedSteamNetworkingTransport is null)
+            if (_followedSteamSockets is null)
                 return;
 
-            _followedSteamNetworkingTransport.SteamIdChanged -= OnSteamIdChanged;
-            _followedSteamNetworkingTransport = null;
+            _followedSteamSockets.SteamIdChanged -= OnSteamIdChanged;
+            _followedSteamSockets = null;
         }
 
         /// <summary>
@@ -241,7 +241,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         {
             ulong steamId = Component.SteamId.Value;
 
-            if (steamId == SteamNetworkingTransport.UnsetSteamId || !IsStarted(Invoker.Client))
+            if (steamId == SteamSockets.UnsetSteamId || !IsStarted(Invoker.Client))
             {
                 SetDisplayName(string.Empty);
 

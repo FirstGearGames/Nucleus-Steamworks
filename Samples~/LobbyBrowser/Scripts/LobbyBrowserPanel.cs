@@ -461,7 +461,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
             TryPublishPingLocation();
 
             // The server is already listening, so players may dial it from here on, at the Steam ID the transport reports it is reached at.
-            SteamMatchmaking.SetLobbyGameServer(_lobbySteamId, unGameServerIP: 0, unGameServerPort: 0, new(_steamTransport.SteamNetworkingTransport.ServerSteamId));
+            SteamMatchmaking.SetLobbyGameServer(_lobbySteamId, unGameServerIP: 0, unGameServerPort: 0, new(_steamTransport.SteamSockets.HostedSteamId));
 
             _statusText = "Hosting. Players can find this lobby with Search.";
         }

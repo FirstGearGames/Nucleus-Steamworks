@@ -83,7 +83,7 @@ namespace Nucleus.Integrations.Unity.Transports
                 return EResult.k_EResultInvalidParam;
 
             bool isReliable = channel is Channel.Reliable;
-            IntPtr message = SteamSockets.AllocateMessage(isGameServer, payload.Count);
+            IntPtr message = SteamSocketsInterface.AllocateMessage(isGameServer, payload.Count);
 
             if (message == IntPtr.Zero)
                 return EResult.k_EResultLimitExceeded;
@@ -91,10 +91,10 @@ namespace Nucleus.Integrations.Unity.Transports
             Marshal.Copy(payload.Array, payload.Offset, Marshal.ReadIntPtr(message, DataOffset), payload.Count);
             Marshal.WriteInt32(message, ConnectionOffset, (int)connection.m_HSteamNetConnection);
             Marshal.WriteInt32(message, FlagsOffset, isReliable ? Constants.k_nSteamNetworkingSend_ReliableNoNagle : Constants.k_nSteamNetworkingSend_UnreliableNoNagle);
-            Marshal.WriteInt16(message, LaneOffset, (short)(isReliable ? SteamSockets.ReliableLane : SteamSockets.UnreliableLane));
+            Marshal.WriteInt16(message, LaneOffset, (short)(isReliable ? SteamSocketsInterface.ReliableLane : SteamSocketsInterface.UnreliableLane));
 
             sendBuffers.Messages[0] = message;
-            SteamSockets.SendMessages(isGameServer, sendBuffers.Messages, sendBuffers.Results);
+            SteamSocketsInterface.SendMessages(isGameServer, sendBuffers.Messages, sendBuffers.Results);
 
             long result = sendBuffers.Results[0];
 

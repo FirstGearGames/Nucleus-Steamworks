@@ -383,17 +383,17 @@ namespace Nucleus.Integrations.Unity.Editor
                 return;
             }
 
-            SteamNetworkingTransport steamNetworkingTransport = ((SteamTransport)target).SteamNetworkingTransport;
+            SteamSockets steamSockets = ((SteamTransport)target).SteamSockets;
 
-            if (steamNetworkingTransport is null)
+            if (steamSockets is null)
             {
                 statusText = "Not added to a running CoreManager";
 
                 return;
             }
 
-            bool isServerStarted = steamNetworkingTransport.ServerSocket is { State: LocalConnectionState.Connected };
-            bool isClientStarted = steamNetworkingTransport.ClientSocket is { State: LocalConnectionState.Connected };
+            bool isServerStarted = steamSockets.ServerSocket is { State: LocalConnectionState.Connected };
+            bool isClientStarted = steamSockets.ClientSocket is { State: LocalConnectionState.Connected };
 
             if (!isServerStarted && !isClientStarted)
             {
@@ -403,7 +403,7 @@ namespace Nucleus.Integrations.Unity.Editor
             }
 
             // A dedicated server signs in only as a game server, so its App ID is read there; every other peer has the player's.
-            bool isGameServerOnly = isServerStarted && !isClientStarted && steamNetworkingTransport.IsGameServer;
+            bool isGameServerOnly = isServerStarted && !isClientStarted && steamSockets.IsGameServer;
 
             if (!TryGetAppId(isGameServerOnly, out uint appId))
             {
@@ -495,29 +495,29 @@ namespace Nucleus.Integrations.Unity.Editor
         /// </summary>
         private void DrawServerAddressRow()
         {
-            SteamNetworkingTransport steamNetworkingTransport = ((SteamTransport)target).SteamNetworkingTransport;
+            SteamSockets steamSockets = ((SteamTransport)target).SteamSockets;
 
-            if (!Application.isPlaying || steamNetworkingTransport is not { ServerSocket: { State: LocalConnectionState.Connected } })
+            if (!Application.isPlaying || steamSockets is not { ServerSocket: { State: LocalConnectionState.Connected } })
                 return;
 
             string label;
             string copyText;
 
-            switch (steamNetworkingTransport.Addressing)
+            switch (steamSockets.Addressing)
             {
                 case SteamAddressing.IpAddress:
                     label = "Server port";
-                    copyText = steamNetworkingTransport.Configuration.Port.ToString();
+                    copyText = steamSockets.Configuration.Port.ToString();
 
                     break;
                 case SteamAddressing.FakeIp:
                     label = "Server fake IP";
-                    copyText = steamNetworkingTransport.ServerFakeAddress;
+                    copyText = steamSockets.HostedFakeAddress;
 
                     break;
                 default:
                     label = "Server Steam ID";
-                    copyText = steamNetworkingTransport.ServerSteamId.ToString();
+                    copyText = steamSockets.HostedSteamId.ToString();
 
                     break;
             }

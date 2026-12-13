@@ -8,7 +8,7 @@ namespace Nucleus.Integrations.Unity.Transports
     /// Steam's live view of one link: its ping, its quality each way, its rates and what is still queued on it.
     /// </summary>
     /// <remarks>
-    /// Read through <see cref="SteamNetworkingTransport.TryGetLinkStatus"/>. Steam measures these itself, beside the engine's own round
+    /// Read through <see cref="SteamSockets.TryGetLinkStatus"/>. Steam measures these itself, beside the engine's own round
     /// trip time.
     /// </remarks>
     public readonly struct SteamLinkStatus
