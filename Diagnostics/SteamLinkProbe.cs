@@ -288,9 +288,9 @@ namespace Nucleus.Integrations.Unity.Transports
             LocalConnectionState localConnectionState = connectionStateChange.Connection.LocalState;
 
             if (localConnectionState is LocalConnectionState.Connected)
-                Debug.Log($"[SteamLinkProbe] The [{connectionStateChange.Invoker}] side is connected.");
+                Debug.Log($"[SteamLinkProbe] The [{connectionStateChange.NetworkRole}] side is connected.");
             else if (localConnectionState is LocalConnectionState.Disconnected)
-                Debug.LogWarning($"[SteamLinkProbe] The [{connectionStateChange.Invoker}] side lost its link.");
+                Debug.LogWarning($"[SteamLinkProbe] The [{connectionStateChange.NetworkRole}] side lost its link.");
         }
 
         /// <summary>
@@ -302,15 +302,15 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// Logs a send Steam refused, with its reason.
         /// </summary>
-        /// <param name="invoker">Which side was sending.</param>
+        /// <param name="networkRole">Which side was sending.</param>
         /// <param name="connection">Who the packet was for.</param>
         /// <param name="channel">The channel it was sent on.</param>
         /// <param name="result">Steam's reason.</param>
-        private void SteamSockets_OnSendFailed(Invoker invoker, Connection connection, Channel channel, EResult result)
+        private void SteamSockets_OnSendFailed(NetworkRole networkRole, Connection connection, Channel channel, EResult result)
         {
             _sendFailedCount++;
 
-            Debug.LogWarning($"[SteamLinkProbe] Steam refused a [{channel}] send from the [{invoker}] side to [{(connection is null ? "nobody" : connection.RemoteAddress)}]: [{result}].");
+            Debug.LogWarning($"[SteamLinkProbe] Steam refused a [{channel}] send from the [{networkRole}] side to [{(connection is null ? "nobody" : connection.RemoteAddress)}]: [{result}].");
         }
     }
 }

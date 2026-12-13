@@ -48,11 +48,11 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// Handler for the <see cref="SendFailed"/> event.
         /// </summary>
-        /// <param name="invoker">Which side of this transport was sending.</param>
+        /// <param name="networkRole">Which side of this transport was sending.</param>
         /// <param name="connection">Who the packet was for.</param>
         /// <param name="channel">The channel it was sent on.</param>
         /// <param name="result">Steam's reason for refusing it.</param>
-        public delegate void SendFailedHandler(Invoker invoker, Connection connection, Channel channel, EResult result);
+        public delegate void SendFailedHandler(NetworkRole networkRole, Connection connection, Channel channel, EResult result);
         /// <summary>
         /// Raised when this peer learns a client's Steam ID, or learns that the client has left.
         /// </summary>
@@ -549,15 +549,15 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// Raises <see cref="SendFailed"/>, keeping a handler that throws from breaking the send it was raised from.
         /// </summary>
-        /// <param name="invoker">Which side of this transport was sending.</param>
+        /// <param name="networkRole">Which side of this transport was sending.</param>
         /// <param name="connection">Who the packet was for.</param>
         /// <param name="channel">The channel it was sent on.</param>
         /// <param name="result">Steam's reason for refusing it.</param>
-        internal void NotifySendFailed(Invoker invoker, Connection connection, Channel channel, EResult result)
+        internal void NotifySendFailed(NetworkRole networkRole, Connection connection, Channel channel, EResult result)
         {
             try
             {
-                SendFailed?.Invoke(invoker, connection, channel, result);
+                SendFailed?.Invoke(networkRole, connection, channel, result);
             }
             catch (Exception exception)
             {
@@ -692,7 +692,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (connectionStateChange.IsRemoteStateChange || connectionStateChange.Connection.LocalState is not LocalConnectionState.Disconnected)
                 return;
 
-            if (connectionStateChange.Invoker is Invoker.Server || !CoreManager.TransportManager.IsServerStarted)
+            if (connectionStateChange.NetworkRole is NetworkRole.Server || !CoreManager.TransportManager.IsServerStarted)
                 ForgetAllSteamIds();
         }
 

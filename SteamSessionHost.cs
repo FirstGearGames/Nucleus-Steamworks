@@ -58,10 +58,10 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <inheritdoc/>
-        public bool IsHostingLinkUp => IsLinkUp(Invoker.Server);
+        public bool IsHostingLinkUp => IsLinkUp(NetworkRole.Server);
 
         /// <inheritdoc/>
-        public bool IsJoinedLinkUp => IsLinkUp(Invoker.Client);
+        public bool IsJoinedLinkUp => IsLinkUp(NetworkRole.Client);
 
         /// <summary>
         /// The address other peers reach this peer's server at when peers are addressed by IP, such as a public address with a forwarded
@@ -128,7 +128,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (!isFakeIp && !TryGetHostedCredential(out hostedCredential))
                 return SessionHostResult.LocalFailure;
 
-            if (await _steamSockets.ConnectAsync(Invoker.Server) is not ConnectionStateChangeResult.Success)
+            if (await _steamSockets.ConnectAsync(NetworkRole.Server) is not ConnectionStateChangeResult.Success)
                 return SessionHostResult.LocalFailure;
 
             if (isFakeIp)
@@ -139,7 +139,7 @@ namespace Nucleus.Integrations.Unity.Transports
                 {
                     Logger<SteamSessionHost>.LogError($"Steam granted this peer no fake IP address within [{timeoutMilliseconds}] ms, so it cannot host the session.");
 
-                    await _steamSockets.DisconnectLocalConnectionAsync(Invoker.Server);
+                    await _steamSockets.DisconnectLocalConnectionAsync(NetworkRole.Server);
 
                     return SessionHostResult.LocalFailure;
                 }
@@ -180,7 +180,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             _steamSockets.ConnectTimeoutMilliseconds = configuredTimeoutMilliseconds == 0 || timeoutMilliseconds < configuredTimeoutMilliseconds ? timeoutMilliseconds : configuredTimeoutMilliseconds;
 
-            Task<ConnectionStateChangeResult> connectTask = _steamSockets.ConnectAsync(Invoker.Client);
+            Task<ConnectionStateChangeResult> connectTask = _steamSockets.ConnectAsync(NetworkRole.Client);
 
             _steamSockets.ConnectTimeoutMilliseconds = configuredTimeoutMilliseconds;
 
@@ -190,7 +190,7 @@ namespace Nucleus.Integrations.Unity.Transports
             /* Steam carrying the far end's refusal back is the one thing a directory should hear: the host is not there, or will not have
              * this peer. A host that never answered is left to the directory, which stops hearing its heartbeat anyway, so a peer whose own
              * line dropped never has a healthy host challenged. */
-            return _steamSockets.IsLastConnectRefused ? SessionHostResult.CredentialUnreachable : SessionHostResult.LocalFailure;
+            return _steamSockets.IsLastConnectRefused ? SessionHostResult.CredentialRefused : SessionHostResult.LocalFailure;
         }
 
         /// <inheritdoc/>
@@ -198,19 +198,19 @@ namespace Nucleus.Integrations.Unity.Transports
         {
             _hostedCredential = string.Empty;
 
-            if (!_steamSockets.TryGetConnection(Invoker.Server, out Connection _))
+            if (!_steamSockets.TryGetConnection(NetworkRole.Server, out Connection _))
                 return;
 
-            await _steamSockets.DisconnectLocalConnectionAsync(Invoker.Server);
+            await _steamSockets.DisconnectLocalConnectionAsync(NetworkRole.Server);
         }
 
         /// <inheritdoc/>
         public async Task LeaveAsync()
         {
-            if (!_steamSockets.TryGetConnection(Invoker.Client, out Connection _))
+            if (!_steamSockets.TryGetConnection(NetworkRole.Client, out Connection _))
                 return;
 
-            await _steamSockets.DisconnectLocalConnectionAsync(Invoker.Client);
+            await _steamSockets.DisconnectLocalConnectionAsync(NetworkRole.Client);
         }
 
         /// <summary>
@@ -284,9 +284,9 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// Returns whether one side of the transport is connected.
         /// </summary>
-        /// <param name="invoker">Which side to ask about.</param>
+        /// <param name="networkRole">Which side to ask about.</param>
         /// <returns><see langword="true"/> when that side is connected.</returns>
-        private bool IsLinkUp(Invoker invoker) => _steamSockets.TryGetConnection(invoker, out Connection connection) && connection.LocalState is LocalConnectionState.Connected;
+        private bool IsLinkUp(NetworkRole networkRole) => _steamSockets.TryGetConnection(networkRole, out Connection connection) && connection.LocalState is LocalConnectionState.Connected;
 
         /// <summary>
         /// Returns this machine's first IPv4 address that is not loopback, or an empty string when it has none.

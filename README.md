@@ -91,13 +91,13 @@ If the server cannot open its session, `steamHostMigration.Migration.SessionOpen
 
 To hand hosting to someone else on purpose, the host calls `steamHostMigration.TrySurrenderHosting()`. It stays in the game as an ordinary player.
 
-`steamHostMigration.Migration` also raises `Promoted` when this player takes over, `Rejoined` when it follows the session to a new host, and `Abandoned` when the session could not be carried on. A player joining after a handover needs the new host's Steam ID, or can call `steamHostMigration.JoinAsync(sessionId)` with the `SessionId` read on any player already in it.
+`steamHostMigration.Migration` also raises `Promoted` when this player takes over, `Rejoined` when it follows the session to a new host, and `Abandoned` when the session could not be carried on. A player joining after a handover needs the new host's Steam ID, or can call `steamHostMigration.TryJoinAsync(sessionId)` with the `SessionId` read on any player already in it.
 
 When players connect by IP, the host advertises **Hosted Address** on the **Steam Host Migration**. Leave it empty to use the bind address, or this machine's own IPv4 address, which only reaches players on the same network. A host reached through a router sets it to its public address with a forwarded port. When players connect by fake IP, a player taking over asks Steam for a fake IP address of its own and advertises that, so **Hosted Address** is not used.
 
 ### Upgrading from 1.0.0
 
-Host migration moved off the **Steam Transport** onto its own **Steam Host Migration** component, built on the integration's `NetworkHostMigration`. Unity cannot carry the old settings across, so add the component and set it up again: there is no **Is Host Migration Enabled** any more, since the component being there is the switch. `Migration`, `SessionId`, `StartHostingAsync`, `JoinAsync` and `TrySurrenderHosting` moved with it. It needs a Nucleus Unity integration that includes `NetworkHostMigration`.
+Host migration moved off the **Steam Transport** onto its own **Steam Host Migration** component, built on the integration's `NetworkHostMigration`. Unity cannot carry the old settings across, so add the component and set it up again: there is no **Is Host Migration Enabled** any more, since the component being there is the switch. `Migration`, `SessionId`, `TryStartHostingAsync`, `TryJoinAsync` and `TrySurrenderHosting` moved with it. It needs a Nucleus Unity integration that includes `NetworkHostMigration`.
 
 ## Things that look like bugs but are not
 

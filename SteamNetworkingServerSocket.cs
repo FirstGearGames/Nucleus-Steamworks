@@ -34,7 +34,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Assigns the per-socket ids remote clients are known by.
         /// </summary>
         /// <remarks>Swept once a frame by the TransportManager through <see cref="SweepIdPools"/>, so it runs no timer of its own.</remarks>
-        private readonly DelayedUIntPool _idBySocketPool = new(isOwnTimerEnabled: false);
+        private readonly DelayedUIntPool _socketIdPool = new(isOwnTimerEnabled: false);
 
         /// <summary>
         /// Maps each Steam connection onto the Connection the engine knows it as.
@@ -103,7 +103,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// The socket id rented for <see cref="_pairedClientConnection"/>, held so it goes back to the pool when the pairing ends.
         /// </summary>
-        private uint _pairedClientIdBySocket = Connection.UnsetId;
+        private uint _pairedClientSocketId = Connection.UnsetId;
 
         /// <summary>
         /// Why a client was closed for a full server, as its own close log reads.
@@ -145,12 +145,12 @@ namespace Nucleus.Integrations.Unity.Transports
 
             LocalConnectionStateChanged += TransportManager_OnConnectionLocalStateChanged;
 
-            _idBySocketPool.OnRent();
-            _idBySocketPool.Initialize(returnMinutes: 5, firstRentedValue: Connection.UnsetId + 1);
+            _socketIdPool.OnRent();
+            _socketIdPool.Initialize(returnDelayMinutes: 5, firstRentedValue: Connection.UnsetId + 1);
         }
 
         /// <inheritdoc/>
-        protected override void SweepIdPools() => _idBySocketPool.Sweep();
+        protected override void SweepIdPools() => _socketIdPool.Sweep();
 
         /// <summary>
         /// Opens a listen socket on this peer's Steam identity, IP address or fake IP address, as the transport is addressed.
@@ -211,10 +211,10 @@ namespace Nucleus.Integrations.Unity.Transports
             _pollGroup = SteamSocketsInterface.CreatePollGroup(IsGameServer);
             _connectionStatusChangedCallback = SteamSocketsInterface.CreateStatusCallback(IsGameServer, OnConnectionStatusChanged);
 
-            if (!TryDriveLocalStateTo(Invoker.Server, LocalConnectionState.Connected))
+            if (!TryDriveLocalStateTo(NetworkRole.Server, LocalConnectionState.Connected))
             {
                 ReleaseSteam();
-                TransportManager.ChangeLocalConnectionState(Invoker.Server, LocalConnectionState.Disconnected, Connection);
+                TransportManager.ChangeLocalConnectionState(NetworkRole.Server, LocalConnectionState.Disconnected, Connection);
 
                 return GetResultTask(ConnectionStateChangeResult.UnspecifiedError);
             }
@@ -236,7 +236,7 @@ namespace Nucleus.Integrations.Unity.Transports
             DisconnectRemoteClients();
             ReleaseSteam();
 
-            return GetResultTask(TryDriveLocalStateTo(Invoker.Server, LocalConnectionState.Disconnected) ? ConnectionStateChangeResult.Success : ConnectionStateChangeResult.UnspecifiedError);
+            return GetResultTask(TryDriveLocalStateTo(NetworkRole.Server, LocalConnectionState.Disconnected) ? ConnectionStateChangeResult.Success : ConnectionStateChangeResult.UnspecifiedError);
         }
 
         /// <inheritdoc/>
@@ -276,7 +276,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             Nucleus.Managers.Transports.TransportManager.PacketFailed(outgoingPacket);
 
-            ((SteamSockets)Transport).NotifySendFailed(Invoker.Server, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
+            ((SteamSockets)Transport).NotifySendFailed(NetworkRole.Server, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
         }
 
         /// <inheritdoc/>
@@ -349,7 +349,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (_pairedClientConnection is not null || State is not LocalConnectionState.Connected || Transport is not SteamSockets { ClientSocket: { Connection: { } pairedClientConnection } })
                 return false;
 
-            if (IsConnectionCapReached() || !_idBySocketPool.EnsureRent(out uint idBySocket))
+            if (IsConnectionCapReached() || !_socketIdPool.EnsureRent(out uint socketId))
             {
                 Logger<SteamNetworkingServerSocket>.LogWarning("This transport's own client cannot be paired with its server: the server is full or has no id to give it.");
 
@@ -362,9 +362,9 @@ namespace Nucleus.Integrations.Unity.Transports
             /* Recorded before the peer is announced. Announcing it runs the authentication owed a new peer synchronously, and that is where
              * the engine asks this transport whether the peer is its own client half, and where the reply admitting it is sent. */
             _pairedClientConnection = pairedClientConnection;
-            _pairedClientIdBySocket = idBySocket;
+            _pairedClientSocketId = socketId;
 
-            ConnectionStateChangeResult connectionStateChangeResult = TransportManager.SetRemoteConnectionStateAsConnected(idBySocket, pairedClientConnection);
+            ConnectionStateChangeResult connectionStateChangeResult = TransportManager.SetRemoteConnectionStateAsConnected(socketId, pairedClientConnection);
 
             if (connectionStateChangeResult is ConnectionStateChangeResult.Success)
                 return true;
@@ -372,11 +372,11 @@ namespace Nucleus.Integrations.Unity.Transports
             Logger<SteamNetworkingServerSocket>.LogError($"This transport's own client could not be registered: [{connectionStateChangeResult}].");
 
             _pairedClientConnection = null;
-            _pairedClientIdBySocket = Connection.UnsetId;
+            _pairedClientSocketId = Connection.UnsetId;
 
             // Borrowed from the client socket, so it is released rather than pooled.
-            _idBySocketPool.ReturnUnsafe(idBySocket);
-            pairedClientConnection.ReleaseServerRole();
+            _socketIdPool.ReturnUnsafe(socketId);
+            pairedClientConnection.ReleaseRosterEntry();
 
             return false;
         }
@@ -395,10 +395,10 @@ namespace Nucleus.Integrations.Unity.Transports
             // Cleared first, so a departure handler that sends reads this socket as no longer paired.
             _pairedClientConnection = null;
 
-            if (_pairedClientIdBySocket != Connection.UnsetId)
+            if (_pairedClientSocketId != Connection.UnsetId)
             {
-                _idBySocketPool.ReturnUnsafe(_pairedClientIdBySocket);
-                _pairedClientIdBySocket = Connection.UnsetId;
+                _socketIdPool.ReturnUnsafe(_pairedClientSocketId);
+                _pairedClientSocketId = Connection.UnsetId;
             }
 
             /* The client socket is told before the departure rather than after, so a handler the departure raises cannot hand this socket
@@ -498,7 +498,7 @@ namespace Nucleus.Integrations.Unity.Transports
                 return false;
             }
 
-            if (IsConnectionCapReached() || !_idBySocketPool.EnsureRent(out uint idBySocket))
+            if (IsConnectionCapReached() || !_socketIdPool.EnsureRent(out uint socketId))
             {
                 Logger<SteamNetworkingServerSocket>.LogWarning($"Steam client [{remoteSteamId}] was refused: the server is full or has no id to give it.");
 
@@ -509,7 +509,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             // The peer's Steam ID is its address, so an authenticator can tell who it is.
             Connection connection = ResettableObjectPool<Connection>.Rent();
-            connection.Initialize(idBySocket, isEmulated: false, Transport, remoteAddress: remoteSteamId.ToString());
+            connection.Initialize(socketId, isEmulated: false, Transport, remoteAddress: remoteSteamId.ToString());
 
             _connectionsBySteamConnection[steamConnection] = connection;
             _steamConnectionsByConnection[connection] = steamConnection;
@@ -517,7 +517,7 @@ namespace Nucleus.Integrations.Unity.Transports
             // Moved into the poll group only now, so nothing it sends is read before the engine knows it.
             SteamSocketsInterface.SetConnectionPollGroup(IsGameServer, steamConnection, _pollGroup);
 
-            _pendingClientEvents.Enqueue(new(connection, idBySocket, hasJoined: true));
+            _pendingClientEvents.Enqueue(new(connection, socketId, hasJoined: true));
 
             return true;
         }
@@ -750,7 +750,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </remarks>
         private void TransportManager_OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange, LocalConnectionState localConnectionState, bool isServerStarted)
         {
-            if (connectionStateChange.Invoker is not Invoker.Client || localConnectionState is not LocalConnectionState.Disconnected)
+            if (connectionStateChange.NetworkRole is not NetworkRole.Client || localConnectionState is not LocalConnectionState.Disconnected)
                 return;
 
             Connection connection = connectionStateChange.Connection;
@@ -770,7 +770,7 @@ namespace Nucleus.Integrations.Unity.Transports
             _connectionsBySteamConnection.Remove(steamConnection);
             _steamConnectionsByConnection.Remove(connection);
 
-            _pendingClientEvents.Enqueue(new(connection, connection.IdBySocket, hasJoined: false));
+            _pendingClientEvents.Enqueue(new(connection, connection.SocketId, hasJoined: false));
         }
 
         /// <summary>
@@ -782,18 +782,18 @@ namespace Nucleus.Integrations.Unity.Transports
             while (_pendingClientEvents.TryDequeue(out PendingClientEvent pendingClientEvent))
             {
                 if (pendingClientEvent.HasJoined)
-                    NotifyConnected(pendingClientEvent.Connection, pendingClientEvent.IdBySocket);
+                    NotifyConnected(pendingClientEvent.Connection, pendingClientEvent.SocketId);
                 else
-                    NotifyDisconnected(pendingClientEvent.Connection, pendingClientEvent.IdBySocket);
+                    NotifyDisconnected(pendingClientEvent.Connection, pendingClientEvent.SocketId);
             }
         }
 
         /// <summary>
         /// Registers a joined client with the engine, closing it again if the engine refuses it.
         /// </summary>
-        private void NotifyConnected(Connection connection, uint idBySocket)
+        private void NotifyConnected(Connection connection, uint socketId)
         {
-            ConnectionStateChangeResult connectionStateChangeResult = TransportManager.SetRemoteConnectionStateAsConnected(idBySocket, connection);
+            ConnectionStateChangeResult connectionStateChangeResult = TransportManager.SetRemoteConnectionStateAsConnected(socketId, connection);
 
             if (connectionStateChangeResult is ConnectionStateChangeResult.Success)
                 return;
@@ -809,7 +809,7 @@ namespace Nucleus.Integrations.Unity.Transports
                     SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, RefusedReason, isLingerEnabled: false);
             }
 
-            _idBySocketPool.ReturnUnsafe(idBySocket);
+            _socketIdPool.ReturnUnsafe(socketId);
             ResettableObjectPool<Connection>.Return(connection);
         }
 
@@ -820,10 +820,10 @@ namespace Nucleus.Integrations.Unity.Transports
         /// The engine refuses a client that was never registered or has already left, so no id is returned twice. A departure handler can
         /// remove this transport, which returns this socket, so the id is returned only while this socket still has its manager.
         /// </remarks>
-        private void NotifyDisconnected(Connection connection, uint idBySocket)
+        private void NotifyDisconnected(Connection connection, uint socketId)
         {
             if (SetRemoteConnectionStateAsDisconnected(connection) is ConnectionStateChangeResult.Success && TransportManager is not null)
-                _idBySocketPool.ReturnUnsafe(idBySocket);
+                _socketIdPool.ReturnUnsafe(socketId);
         }
 
         /// <summary>
@@ -849,7 +849,7 @@ namespace Nucleus.Integrations.Unity.Transports
             _steamConnectionsByConnection.Clear();
 
             foreach (Connection departingConnection in departingConnections)
-                NotifyDisconnected(departingConnection, departingConnection.IdBySocket);
+                NotifyDisconnected(departingConnection, departingConnection.SocketId);
 
             ListPool<Connection>.ReturnAndNullifyReference(ref departingConnections);
         }
@@ -887,12 +887,12 @@ namespace Nucleus.Integrations.Unity.Transports
             if (TransportManager is not null)
                 LocalConnectionStateChanged -= TransportManager_OnConnectionLocalStateChanged;
 
-            _idBySocketPool.OnReturn();
+            _socketIdPool.OnReturn();
 
             /* Held rather than owned: a client's Connection goes back to its pool through the TransportManager, so these are cleared and
              * not drained. The host's own client is held on the same terms and more so, its Connection belonging to the client socket. */
             _pairedClientConnection = null;
-            _pairedClientIdBySocket = Connection.UnsetId;
+            _pairedClientSocketId = Connection.UnsetId;
 
             _connectionsBySteamConnection.Clear();
             _steamConnectionsByConnection.Clear();
@@ -915,7 +915,7 @@ namespace Nucleus.Integrations.Unity.Transports
             /// <summary>
             /// The id it was rented.
             /// </summary>
-            public readonly uint IdBySocket;
+            public readonly uint SocketId;
 
             /// <summary>
             /// Whether it joined, as against left.
@@ -926,12 +926,12 @@ namespace Nucleus.Integrations.Unity.Transports
             /// Creates a new instance.
             /// </summary>
             /// <param name="connection">The client's Connection.</param>
-            /// <param name="idBySocket">The id it was rented.</param>
+            /// <param name="socketId">The id it was rented.</param>
             /// <param name="hasJoined">Whether it joined.</param>
-            public PendingClientEvent(Connection connection, uint idBySocket, bool hasJoined)
+            public PendingClientEvent(Connection connection, uint socketId, bool hasJoined)
             {
                 Connection = connection;
-                IdBySocket = idBySocket;
+                SocketId = socketId;
                 HasJoined = hasJoined;
             }
         }

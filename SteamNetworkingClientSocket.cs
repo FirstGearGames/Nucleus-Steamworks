@@ -257,7 +257,7 @@ namespace Nucleus.Integrations.Unity.Transports
                 return Fail();
             }
 
-            if (!TryDriveLocalStateTo(Invoker.Client, LocalConnectionState.Connected))
+            if (!TryDriveLocalStateTo(NetworkRole.Client, LocalConnectionState.Connected))
                 return Fail();
 
             return ConnectionStateChangeResult.Success;
@@ -274,9 +274,9 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </remarks>
         private ConnectionStateChangeResult ConnectLocallyPaired(SteamNetworkingServerSocket serverSocket)
         {
-            if (!TryDriveLocalStateTo(Invoker.Client, LocalConnectionState.Connected))
+            if (!TryDriveLocalStateTo(NetworkRole.Client, LocalConnectionState.Connected))
             {
-                TransportManager.ChangeLocalConnectionState(Invoker.Client, LocalConnectionState.Disconnected, Connection);
+                TransportManager.ChangeLocalConnectionState(NetworkRole.Client, LocalConnectionState.Disconnected, Connection);
 
                 return ConnectionStateChangeResult.UnspecifiedError;
             }
@@ -290,7 +290,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             _pairedServerSocket = null;
 
-            TransportManager.ChangeLocalConnectionState(Invoker.Client, LocalConnectionState.Disconnected, Connection);
+            TransportManager.ChangeLocalConnectionState(NetworkRole.Client, LocalConnectionState.Disconnected, Connection);
 
             return ConnectionStateChangeResult.InvalidSocketState;
         }
@@ -304,7 +304,7 @@ namespace Nucleus.Integrations.Unity.Transports
             {
                 SteamNetworkingServerSocket pairedServerSocket = _pairedServerSocket;
 
-                if (!TryDriveLocalStateTo(Invoker.Client, LocalConnectionState.Disconnected))
+                if (!TryDriveLocalStateTo(NetworkRole.Client, LocalConnectionState.Disconnected))
                     return GetResultTask(ConnectionStateChangeResult.UnspecifiedError);
 
                 pairedServerSocket.UnpairLocalClient();
@@ -321,7 +321,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             ReleaseSteam();
 
-            ConnectionStateChangeResult connectionStateChangeResult = TryDriveLocalStateTo(Invoker.Client, LocalConnectionState.Disconnected) ? ConnectionStateChangeResult.Success : ConnectionStateChangeResult.UnspecifiedError;
+            ConnectionStateChangeResult connectionStateChangeResult = TryDriveLocalStateTo(NetworkRole.Client, LocalConnectionState.Disconnected) ? ConnectionStateChangeResult.Success : ConnectionStateChangeResult.UnspecifiedError;
 
             /* Recycled at the stop, after the walk, and only while still down, so nothing between two links reads a Connection carrying the
              * last one's state. The stand-in goes with it unless this peer is still hosting. */
@@ -371,7 +371,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             Nucleus.Managers.Transports.TransportManager.PacketFailed(outgoingPacket);
 
-            ((SteamSockets)Transport).NotifySendFailed(Invoker.Client, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
+            ((SteamSockets)Transport).NotifySendFailed(NetworkRole.Client, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
         }
 
         /// <inheritdoc/>
@@ -531,7 +531,7 @@ namespace Nucleus.Integrations.Unity.Transports
         {
             ReleaseSteam();
 
-            TransportManager.ChangeLocalConnectionState(Invoker.Client, LocalConnectionState.Disconnected, Connection);
+            TransportManager.ChangeLocalConnectionState(NetworkRole.Client, LocalConnectionState.Disconnected, Connection);
 
             return ConnectionStateChangeResult.UnspecifiedError;
         }

@@ -41,7 +41,7 @@ Methods and events:
 - `TryGetConnectionBySteamId(ulong steamId, out Connection connection)` finds this peer's Connection for a Steam ID.
 - `TryGetLicenseOwnerSteamId(uint connectionId, out ulong licenseOwnerSteamId)` and `TryGetLicenseOwnerSteamId(Connection connection, out ulong licenseOwnerSteamId)` read the account that owns the game license a client plays on: its own Steam ID, or under Family Sharing the lender's. True on a server running ticket authentication, for each client Steam approved a ticket for, from `ServerManager.ClientAuthenticated` on; the host's own client has none.
 - `SteamIdChanged`, `(uint connectionId, ulong steamId)`, is raised on the main thread when this peer learns a client's Steam ID, or with `UnsetSteamId` when the client leaves. It is not raised for the IDs dropped when a session ends.
-- `SendFailed`, `(Invoker invoker, Connection connection, Channel channel, EResult result)`, is raised on the main thread when Steam refuses a packet. The packet is dropped whatever a handler does. `k_EResultLimitExceeded` means Steam's queue for that connection is full; `k_EResultNoConnection` and `k_EResultInvalidState` mean the connection has closed or is not open yet.
+- `SendFailed`, `(NetworkRole networkRole, Connection connection, Channel channel, EResult result)`, is raised on the main thread when Steam refuses a packet. The packet is dropped whatever a handler does. `k_EResultLimitExceeded` means Steam's queue for that connection is full; `k_EResultNoConnection` and `k_EResultInvalidState` mean the connection has closed or is not open yet.
 - `TryGetLinkStatus(Connection connection, out SteamLinkStatus linkStatus)` reads Steam's live status of a link. `SteamLinkStatus` holds `PingMilliseconds`, `LocalQuality`, `RemoteQuality`, `OutBytesPerSecond`, `InBytesPerSecond`, `SendRateBytesPerSecond`, `PendingReliableBytes`, `PendingUnreliableBytes` and `SentUnacknowledgedReliableBytes`. False for a host's own client.
 - `SetNetworkConditions(NetworkConditions?)` has Steam simulate the conditions on its sends, and can change mid-session. Latency set on two peers adds to the round trip twice. Jitter averages half of `JitterMilliseconds` and never exceeds it, a reordered packet is held back 100 ms, and `Seed` is ignored. Steam keeps the conditions for the whole process; a transport that set any clears them when it shuts down.
 
@@ -53,7 +53,7 @@ Methods and events:
 | Directory Port (`_directoryPort`) | `47778` (`NetworkHostMigration.DefaultDirectoryPort`) | The port the directory listens on. |
 | Hosted Address (`_hostedAddress`) | empty | The address other peers reach this peer at when it hosts by IP address. Empty uses the bind address, or this machine's own IPv4 address, which reaches only the same network. Read when the transport is added. Used only under IP Address. |
 
-Script members: `HostedAddress`, plus those of `NetworkHostMigration`: `Migration`, `SessionId`, `DirectoryAddress`, `DirectoryPort`, `StartHostingAsync()`, `JoinAsync(ulong sessionId)` and `TrySurrenderHosting()`.
+Script members: `HostedAddress`, plus those of `NetworkHostMigration`: `Migration`, `SessionId`, `DirectoryAddress`, `DirectoryPort`, `TryStartHostingAsync()`, `TryJoinAsync(ulong sessionId)` and `TrySurrenderHosting()`.
 
 ## SteamLinkProbe component (`Diagnostics`)
 

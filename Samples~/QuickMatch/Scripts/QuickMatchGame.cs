@@ -324,7 +324,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.QuickMatch
         /// <param name="connectionStateChange">The state change that was raised.</param>
         private void OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
         {
-            if (_isHost || connectionStateChange.Invoker is not Invoker.Client)
+            if (_isHost || connectionStateChange.NetworkRole is not NetworkRole.Client)
                 return;
 
             if (connectionStateChange.Connection.LocalState is LocalConnectionState.Disconnected)

@@ -535,7 +535,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
         /// <param name="connectionStateChange">The state change that was raised.</param>
         private void OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
         {
-            if (!_hasStarted || _isLobbyOwner || connectionStateChange.Invoker is not Invoker.Client)
+            if (!_hasStarted || _isLobbyOwner || connectionStateChange.NetworkRole is not NetworkRole.Client)
                 return;
 
             switch (connectionStateChange.Connection.LocalState)

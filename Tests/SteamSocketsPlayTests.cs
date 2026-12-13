@@ -131,7 +131,7 @@ namespace Nucleus.Integrations.Unity.Tests
                 Assert.IsTrue(IsHeldByServer(transportManager, localClientConnection), $"The server's roster entry for the host's own client is not the client's own Connection on link [{link}].");
                 Assert.IsTrue(transport.IsOwnClientConnection(localClientConnection), $"The transport did not recognise the host's own client on link [{link}].");
 
-                yield return WaitForTask(transport.DisconnectLocalConnectionAsync(Invoker.Client));
+                yield return WaitForTask(transport.DisconnectLocalConnectionAsync(NetworkRole.Client));
                 yield return WaitUntil(() => !IsHeldByServer(transportManager, localClientConnection));
                 Assert.IsFalse(IsHeldByServer(transportManager, localClientConnection), $"The server still held the host's own client after it left on link [{link}].");
             }
@@ -209,7 +209,7 @@ namespace Nucleus.Integrations.Unity.Tests
                 Assert.AreEqual(clientSentValue, serverReceivedValue, $"The client's message never reached the server over Steam on link [{link}].");
                 Assert.AreEqual(serverSentValue, clientReceivedValue, $"The server's message never reached the client over Steam on link [{link}].");
 
-                yield return WaitForTask(clientTransport.DisconnectLocalConnectionAsync(Invoker.Client));
+                yield return WaitForTask(clientTransport.DisconnectLocalConnectionAsync(NetworkRole.Client));
                 yield return WaitUntil(() => serverTransportManagerCore.ActiveConnections.Count == 0);
                 Assert.AreEqual(0, serverTransportManagerCore.ActiveConnections.Count, $"The server still held the client after it left on link [{link}].");
             }

@@ -148,7 +148,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         /// </remarks>
         protected override void OnControllerChanged(Connection previousControllerConnection, Connection currentControllerConnection)
         {
-            if (!IsStarted(Invoker.Server))
+            if (!IsStarted(NetworkRole.Server))
                 return;
 
             StopFollowingSteamIds();
@@ -241,7 +241,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples
         {
             ulong steamId = Component.SteamId.Value;
 
-            if (steamId == SteamSockets.UnsetSteamId || !IsStarted(Invoker.Client))
+            if (steamId == SteamSockets.UnsetSteamId || !IsStarted(NetworkRole.Client))
             {
                 SetDisplayName(string.Empty);
 
