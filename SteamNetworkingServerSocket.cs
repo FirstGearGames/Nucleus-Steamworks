@@ -404,7 +404,7 @@ namespace Nucleus.Integrations.Unity.Transports
             /* The client socket is told before the departure rather than after, so a handler the departure raises cannot hand this socket
              * another packet for a pairing on its way out. */
             if (Transport is SteamNetworkingTransport steamNetworkingTransport)
-                steamNetworkingTransport.ClientSocket?.NotifyLocalPairingEnded();
+                steamNetworkingTransport.ClientSocket?.NotifyLocalPairingStopped();
 
             SetRemoteConnectionStateAsDisconnected(pairedClientConnection);
         }

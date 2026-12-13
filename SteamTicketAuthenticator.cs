@@ -181,7 +181,7 @@ namespace Nucleus.Integrations.Unity.Transports
             sessionConnections.AddRange(_sessionSteamIdsByConnection.Keys);
 
             foreach (Connection sessionConnection in sessionConnections)
-                EndSession(sessionConnection);
+                StopSession(sessionConnection);
 
             ListPool<Connection>.ReturnAndNullifyReference(ref sessionConnections);
 
@@ -259,7 +259,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             // A ticket from a client already past this step, or from one this authenticator never saw connect, is ignored.
             if (connection is not null && _awaitingTicketSteamIdsByConnection.Remove(connection, out ulong steamId))
-                BeginSession(connection, steamId, ticketSegment);
+                StartSession(connection, steamId, ticketSegment);
 
             // Steam copies the ticket when the session begins, so the pooled array can go back now.
             if (messageContext.IsDeserialized && ticketSegment.Array is not null)
@@ -272,7 +272,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <param name="connection">The client.</param>
         /// <param name="steamId">The Steam ID its link was authenticated as.</param>
         /// <param name="ticketSegment">The ticket it sent, valid only for this call.</param>
-        private void BeginSession(Connection connection, ulong steamId, ArraySegment<byte> ticketSegment)
+        private void StartSession(Connection connection, ulong steamId, ArraySegment<byte> ticketSegment)
         {
             if (ticketSegment.Array is null || ticketSegment.Count == 0)
             {
@@ -348,7 +348,7 @@ namespace Nucleus.Integrations.Unity.Transports
                 return;
             }
 
-            EndSession(connection);
+            StopSession(connection);
             Deny(connection, steamId, $"was refused by Steam: [{authSessionResponse}]");
         }
 
@@ -376,7 +376,7 @@ namespace Nucleus.Integrations.Unity.Transports
         private void ServerManager_OnClientDisconnecting(Connection connection)
         {
             _awaitingTicketSteamIdsByConnection.Remove(connection);
-            EndSession(connection);
+            StopSession(connection);
         }
 
         /// <summary>
@@ -443,7 +443,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Ends a client's auth session, if it has one.
         /// </summary>
         /// <param name="connection">The client.</param>
-        private void EndSession(Connection connection)
+        private void StopSession(Connection connection)
         {
             if (!_sessionSteamIdsByConnection.Remove(connection, out ulong steamId))
                 return;

@@ -435,7 +435,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Nothing else would drop this link, so the drop is held for the loop as a close read off a socket is. Idempotent, so a client
         /// disconnect and a server stop that both reach it leave this socket as either alone would.
         /// </remarks>
-        internal void NotifyLocalPairingEnded()
+        internal void NotifyLocalPairingStopped()
         {
             _pairedServerSocket = null;
 

@@ -185,7 +185,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.DedicatedServer
         /// </summary>
         private void RefreshInternet()
         {
-            BeginSearch();
+            StartSearch();
             _serverListRequest = SteamMatchmakingServers.RequestInternetServerList(SteamUtils.GetAppID(), _searchFilters, (uint)_searchFilters.Length, _serverListResponse);
 
             _statusText = "Searching the internet list.";
@@ -196,7 +196,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.DedicatedServer
         /// </summary>
         private void RefreshLan()
         {
-            BeginSearch();
+            StartSearch();
             _serverListRequest = SteamMatchmakingServers.RequestLANServerList(SteamUtils.GetAppID(), _serverListResponse);
 
             _statusText = "Searching the local network.";
@@ -205,7 +205,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.DedicatedServer
         /// <summary>
         /// Releases the previous search and clears its servers.
         /// </summary>
-        private void BeginSearch()
+        private void StartSearch()
         {
             ReleaseSearch();
             _serverListings.Clear();
