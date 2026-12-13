@@ -265,12 +265,12 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
         /// </summary>
         private void OnGUI()
         {
-            SampleGUI.BeginPanel(_guiSkin, 404f, "Lobbies");
+            SampleGUI.StartPanel(_guiSkin, 404f, "Lobbies");
 
             if (!_steamBootstrap.IsSteamInitialized)
             {
                 GUILayout.Label("Steam is not running, so this peer cannot host or join.");
-                SampleGUI.EndPanel();
+                SampleGUI.StopPanel();
 
                 return;
             }
@@ -282,7 +282,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
             else
                 DrawStart();
 
-            SampleGUI.EndPanel();
+            SampleGUI.StopPanel();
         }
 
         /// <summary>

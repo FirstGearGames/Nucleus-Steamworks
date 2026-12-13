@@ -173,12 +173,12 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.BanList
         /// </summary>
         private void OnGUI()
         {
-            SampleGUI.BeginPanel(_guiSkin, 460f, "Ban List");
+            SampleGUI.StartPanel(_guiSkin, 460f, "Ban List");
 
             if (!_steamBootstrap.IsSteamInitialized)
             {
                 GUILayout.Label("Steam is not running, so this peer cannot host or join.");
-                SampleGUI.EndPanel();
+                SampleGUI.StopPanel();
 
                 return;
             }
@@ -192,7 +192,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.BanList
             else
                 DrawStart();
 
-            SampleGUI.EndPanel();
+            SampleGUI.StopPanel();
         }
 
         /// <summary>

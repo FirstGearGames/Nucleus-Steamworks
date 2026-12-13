@@ -221,12 +221,12 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
         /// </summary>
         private void OnGUI()
         {
-            SampleGUI.BeginPanel(_guiSkin, 464f, "Lobby Browser");
+            SampleGUI.StartPanel(_guiSkin, 464f, "Lobby Browser");
 
             if (!_steamBootstrap.IsSteamInitialized)
             {
                 GUILayout.Label("Steam is not running, so this peer cannot host or join.");
-                SampleGUI.EndPanel();
+                SampleGUI.StopPanel();
 
                 return;
             }
@@ -246,7 +246,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
                 DrawBrowser();
             }
 
-            SampleGUI.EndPanel();
+            SampleGUI.StopPanel();
         }
 
         /// <summary>

@@ -119,11 +119,11 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.DedicatedServer
         /// </summary>
         private void OnGUI()
         {
-            SampleGUI.BeginPanel(_guiSkin, 464f, "Dedicated Server");
+            SampleGUI.StartPanel(_guiSkin, 464f, "Dedicated Server");
             GUILayout.Label($"Dedicated server: {_serverName} on {_mapName}");
             GUILayout.Label($"Game server Steam ID: {_steamBootstrap.OwnSteamId}");
             GUILayout.Label(_fakeAddress is null ? "Waiting for Steam to grant a fake address." : $"Fake address: {_fakeAddress}");
-            SampleGUI.EndPanel();
+            SampleGUI.StopPanel();
         }
 
         /// <summary>

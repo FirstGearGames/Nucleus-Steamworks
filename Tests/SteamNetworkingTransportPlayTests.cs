@@ -848,7 +848,7 @@ namespace Nucleus.Integrations.Unity.Tests
             ushort port = ProbeFreeUdpPort();
 
             SteamUdpRelay steamUdpRelay = NewInactiveObject("SteamUdpRelay").AddComponent<SteamUdpRelay>();
-            steamUdpRelay.Begin(port);
+            steamUdpRelay.StartRelay(port);
 
             UnityTransportManager serverTransportManager = CreatePeer("SteamServer", string.Empty);
             UnityTransportManager crashingClientTransportManager = CreatePeer("SteamCrashingClient", $"127.0.0.1:{steamUdpRelay.Port}");

@@ -124,12 +124,12 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.DedicatedServer
         /// </summary>
         private void OnGUI()
         {
-            SampleGUI.BeginPanel(_guiSkin, 564f, "Server Browser");
+            SampleGUI.StartPanel(_guiSkin, 564f, "Server Browser");
 
             if (!_steamBootstrap.IsSteamInitialized)
             {
                 GUILayout.Label("Steam is not running, so this peer cannot browse or join.");
-                SampleGUI.EndPanel();
+                SampleGUI.StopPanel();
 
                 return;
             }
@@ -141,7 +141,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.DedicatedServer
                 if (GUILayout.Button("Leave"))
                     Leave("Left the server.");
 
-                SampleGUI.EndPanel();
+                SampleGUI.StopPanel();
 
                 return;
             }
@@ -177,7 +177,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.DedicatedServer
             if (GUILayout.Button("Join address"))
                 Join(_serverAddressText.Trim());
 
-            SampleGUI.EndPanel();
+            SampleGUI.StopPanel();
         }
 
         /// <summary>

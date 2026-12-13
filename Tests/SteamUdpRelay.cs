@@ -40,7 +40,7 @@ namespace Nucleus.Integrations.Unity.Tests
         /// Opens the relay's sockets and starts carrying datagrams to and from a server listening on this machine.
         /// </summary>
         /// <param name="serverPort">The port the server listens on.</param>
-        public void Begin(ushort serverPort)
+        public void StartRelay(ushort serverPort)
         {
             _clientSideUdpClient = new(new IPEndPoint(IPAddress.Loopback, 0));
             _serverSideUdpClient = new(new IPEndPoint(IPAddress.Loopback, 0));
