@@ -492,7 +492,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Used only under <see cref="SteamAddressing.IpAddress"/>, and read when the server starts. Empty listens on every interface; a
         /// value that is not an IP address fails the server start rather than this call.
         /// </remarks>
-        public override bool SetBindAddress(string bindAddress)
+        public override bool TrySetBindAddress(string bindAddress)
         {
             Configuration.BindAddress = bindAddress;
 

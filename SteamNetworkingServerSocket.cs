@@ -212,7 +212,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (!TryDriveLocalStateTo(NetworkRole.Server, LocalConnectionState.Connected))
             {
                 ReleaseSteam();
-                TransportManager.ChangeLocalConnectionState(NetworkRole.Server, LocalConnectionState.Disconnected, Connection);
+                TransportManager.SetLocalConnectionState(NetworkRole.Server, LocalConnectionState.Disconnected, Connection);
 
                 return GetResultTask(ConnectionStateChangeResult.UnspecifiedError);
             }

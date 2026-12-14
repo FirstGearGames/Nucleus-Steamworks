@@ -276,7 +276,7 @@ namespace Nucleus.Integrations.Unity.Transports
         {
             if (!TryDriveLocalStateTo(NetworkRole.Client, LocalConnectionState.Connected))
             {
-                TransportManager.ChangeLocalConnectionState(NetworkRole.Client, LocalConnectionState.Disconnected, Connection);
+                TransportManager.SetLocalConnectionState(NetworkRole.Client, LocalConnectionState.Disconnected, Connection);
 
                 return ConnectionStateChangeResult.UnspecifiedError;
             }
@@ -290,7 +290,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             _pairedServerSocket = null;
 
-            TransportManager.ChangeLocalConnectionState(NetworkRole.Client, LocalConnectionState.Disconnected, Connection);
+            TransportManager.SetLocalConnectionState(NetworkRole.Client, LocalConnectionState.Disconnected, Connection);
 
             return ConnectionStateChangeResult.InvalidSocketState;
         }
@@ -531,7 +531,7 @@ namespace Nucleus.Integrations.Unity.Transports
         {
             ReleaseSteam();
 
-            TransportManager.ChangeLocalConnectionState(NetworkRole.Client, LocalConnectionState.Disconnected, Connection);
+            TransportManager.SetLocalConnectionState(NetworkRole.Client, LocalConnectionState.Disconnected, Connection);
 
             return ConnectionStateChangeResult.UnspecifiedError;
         }
