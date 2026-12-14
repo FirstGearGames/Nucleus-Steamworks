@@ -17,7 +17,7 @@ namespace Nucleus.Integrations.Unity.Transports
     /// publishes its Steam ID; one addressed by IP publishes <see cref="HostedAddress"/>, or its bind address when that is empty; one
     /// addressed by fake IP publishes the fake IP address Steam grants it when it takes over.
     /// Sessions need Nucleus Pro. This compiles in both editions, but with a Free <c>Nucleus.dll</c>
-    /// <see cref="Nucleus.Managers.Server.ServerManager.IsHostMigrationAvailable"/> reads <see langword="false"/> and every session call
+    /// <see cref="Nucleus.Managers.Server.ServerManager.IsHostMigrationAvailableInEdition"/> reads <see langword="false"/> and every session call
     /// returns <see langword="false"/>.
     /// </remarks>
     [RequireComponent(typeof(SteamTransport))]
