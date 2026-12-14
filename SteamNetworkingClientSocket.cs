@@ -342,20 +342,20 @@ namespace Nucleus.Integrations.Unity.Transports
             {
                 if (State is not LocalConnectionState.Connected)
                 {
-                    Nucleus.Managers.Transports.TransportManager.PacketFailed(outgoingPacket);
+                    Nucleus.Managers.Transports.TransportManager.NotifyPacketFailed(outgoingPacket);
 
                     return;
                 }
 
                 _pairedServerSocket.ReceiveLocalPacket(outgoingPacket);
-                Nucleus.Managers.Transports.TransportManager.PacketOffloaded(outgoingPacket);
+                Nucleus.Managers.Transports.TransportManager.NotifyPacketOffloaded(outgoingPacket);
 
                 return;
             }
 
             if (State is not LocalConnectionState.Connected || _steamConnection == HSteamNetConnection.Invalid || SteamSocketsInterface.IsShutDown(isGameServer: false))
             {
-                Nucleus.Managers.Transports.TransportManager.PacketFailed(outgoingPacket);
+                Nucleus.Managers.Transports.TransportManager.NotifyPacketFailed(outgoingPacket);
 
                 return;
             }
@@ -364,12 +364,12 @@ namespace Nucleus.Integrations.Unity.Transports
 
             if (sendResult is EResult.k_EResultOK)
             {
-                Nucleus.Managers.Transports.TransportManager.PacketOffloaded(outgoingPacket);
+                Nucleus.Managers.Transports.TransportManager.NotifyPacketOffloaded(outgoingPacket);
 
                 return;
             }
 
-            Nucleus.Managers.Transports.TransportManager.PacketFailed(outgoingPacket);
+            Nucleus.Managers.Transports.TransportManager.NotifyPacketFailed(outgoingPacket);
 
             ((SteamSockets)Transport).NotifySendFailed(NetworkRole.Client, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
         }
