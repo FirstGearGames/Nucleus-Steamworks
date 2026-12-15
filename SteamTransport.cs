@@ -282,7 +282,7 @@ namespace Nucleus.Integrations.Unity.Transports
 #if NUCLEUS_STEAMWORKS_ENABLED
 
         /// <inheritdoc/>
-        public override async Task<Transport> AddToAsync(CoreManager coreManager)
+        public override async Task<Transport> AddTransportAsync(CoreManager coreManager)
         {
             // The transport manager removes the transport at shutdown and adds it again at the next start, so the last start's authenticator goes first.
             _steamTicketAuthenticator?.Deinitialize();
@@ -326,12 +326,12 @@ namespace Nucleus.Integrations.Unity.Transports
 
         /// <inheritdoc/>
         /// <remarks>Steamworks.NET is compiled out here, so there is no transport to add.</remarks>
-        public override Task<Transport> AddToAsync(CoreManager coreManager) => throw new InvalidOperationException(SteamworksDisabledText);
+        public override Task<Transport> AddTransportAsync(CoreManager coreManager) => throw new InvalidOperationException(SteamworksDisabledText);
 #else
 
         /// <inheritdoc/>
         /// <remarks>Steamworks.NET is not installed, so there is no transport to add.</remarks>
-        public override Task<Transport> AddToAsync(CoreManager coreManager) => throw new InvalidOperationException(SteamworksMissingText);
+        public override Task<Transport> AddTransportAsync(CoreManager coreManager) => throw new InvalidOperationException(SteamworksMissingText);
 #endif
     }
 }
