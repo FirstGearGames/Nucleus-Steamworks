@@ -58,10 +58,10 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <inheritdoc/>
-        public bool IsHostingLinkUp => IsLinkUp(NetworkRole.Server);
+        public bool IsHostingLinkUp => IsLocalStateConnected(NetworkRole.Server);
 
         /// <inheritdoc/>
-        public bool IsJoinedLinkUp => IsLinkUp(NetworkRole.Client);
+        public bool IsJoinedLinkUp => IsLocalStateConnected(NetworkRole.Client);
 
         /// <summary>
         /// The address other peers reach this peer's server at when peers are addressed by IP, such as a public address with a forwarded
@@ -286,7 +286,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="networkRole">Which side to ask about.</param>
         /// <returns><see langword="true"/> when that side is connected.</returns>
-        private bool IsLinkUp(NetworkRole networkRole) => _steamSockets.TryGetLocalConnection(networkRole, out Connection connection) && connection.LocalState is LocalConnectionState.Connected;
+        private bool IsLocalStateConnected(NetworkRole networkRole) => _steamSockets.TryGetLocalConnection(networkRole, out Connection connection) && connection.LocalState is LocalConnectionState.Connected;
 
         /// <summary>
         /// Returns this machine's first IPv4 address that is not loopback, or an empty string when it has none.
