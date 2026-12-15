@@ -649,7 +649,7 @@ namespace Nucleus.Integrations.Unity.Transports
             CoreManager.ServerManager.SendMessageExcept(Channel.Reliable, new SteamIdNotice { ConnectionId = connectionId, SteamId = steamId }, connection);
 
             // The host's own client reads this peer's records directly.
-            if (IsOwnClientConnection(connection))
+            if (IsLocalClientConnection(connection))
                 return;
 
             foreach (KeyValuePair<uint, ulong> steamIdByConnectionId in _steamIdsByConnectionId)

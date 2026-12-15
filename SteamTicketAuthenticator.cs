@@ -143,7 +143,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <inheritdoc/>
         public void OnClientConnecting(Connection connection)
         {
-            if (_steamSockets.IsOwnClientConnection(connection))
+            if (_steamSockets.IsLocalClientConnection(connection))
             {
                 _coreManager.ServerManager.ApproveClient(connection, connection.RemoteAddress);
 

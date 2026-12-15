@@ -152,7 +152,7 @@ namespace Nucleus.Integrations.Unity.Transports
                 {
                     Logger<SteamSessionHost>.LogError($"Steam granted this peer no fake IP address within [{timeoutMilliseconds}] ms, so it cannot host the session.");
 
-                    await _steamSockets.DisconnectLocalConnectionAsync(NetworkRole.Server);
+                    await _steamSockets.DisconnectAsync(NetworkRole.Server);
 
                     return SessionHostResult.LocalFailure;
                 }
@@ -214,7 +214,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (!_steamSockets.TryGetLocalConnection(NetworkRole.Server, out Connection _))
                 return;
 
-            await _steamSockets.DisconnectLocalConnectionAsync(NetworkRole.Server);
+            await _steamSockets.DisconnectAsync(NetworkRole.Server);
         }
 
         /// <inheritdoc/>
@@ -223,7 +223,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (!_steamSockets.TryGetLocalConnection(NetworkRole.Client, out Connection _))
                 return;
 
-            await _steamSockets.DisconnectLocalConnectionAsync(NetworkRole.Client);
+            await _steamSockets.DisconnectAsync(NetworkRole.Client);
         }
 
         /// <summary>

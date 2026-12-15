@@ -125,8 +125,8 @@ namespace Nucleus.Integrations.Unity.Tests
             Assert.IsFalse(serverTransportManagerCore.IsServerStarted, "The server was still running after Steam shut down.");
             Assert.IsFalse(IsClientConnected(clientTransportManagerCore), "The client was still connected after Steam shut down.");
 
-            Task serverStopTask = serverTransportManagerCore.Transports[0].DisconnectLocalConnectionAsync(NetworkRole.Server);
-            Task clientStopTask = clientTransportManagerCore.Transports[0].DisconnectLocalConnectionAsync(NetworkRole.Client);
+            Task serverStopTask = serverTransportManagerCore.Transports[0].DisconnectAsync(NetworkRole.Server);
+            Task clientStopTask = clientTransportManagerCore.Transports[0].DisconnectAsync(NetworkRole.Client);
 
             yield return WaitForTask(serverStopTask);
             yield return WaitForTask(clientStopTask);

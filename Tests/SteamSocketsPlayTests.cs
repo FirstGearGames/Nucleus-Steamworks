@@ -129,9 +129,9 @@ namespace Nucleus.Integrations.Unity.Tests
 
                 transportManager.TryGetLocalClientConnection(out Connection localClientConnection);
                 Assert.IsTrue(IsHeldByServer(transportManager, localClientConnection), $"The server's roster entry for the host's own client is not the client's own Connection on link [{link}].");
-                Assert.IsTrue(transport.IsOwnClientConnection(localClientConnection), $"The transport did not recognise the host's own client on link [{link}].");
+                Assert.IsTrue(transport.IsLocalClientConnection(localClientConnection), $"The transport did not recognise the host's own client on link [{link}].");
 
-                yield return WaitForTask(transport.DisconnectLocalConnectionAsync(NetworkRole.Client));
+                yield return WaitForTask(transport.DisconnectAsync(NetworkRole.Client));
                 yield return WaitUntil(() => !IsHeldByServer(transportManager, localClientConnection));
                 Assert.IsFalse(IsHeldByServer(transportManager, localClientConnection), $"The server still held the host's own client after it left on link [{link}].");
             }
@@ -195,7 +195,7 @@ namespace Nucleus.Integrations.Unity.Tests
                 Assert.AreEqual(1, serverTransportManagerCore.ActiveConnections.Count, $"The server does not hold exactly the one remote client on link [{link}].");
 
                 foreach (Connection serverSideClientConnection in serverTransportManagerCore.ActiveConnections)
-                    Assert.IsFalse(serverTransport.IsOwnClientConnection(serverSideClientConnection), $"The server took a remote client for its own on link [{link}].");
+                    Assert.IsFalse(serverTransport.IsLocalClientConnection(serverSideClientConnection), $"The server took a remote client for its own on link [{link}].");
 
                 // Data each way, beyond the handshake: the server approves a client without reading anything it sent.
                 byte clientSentValue = (byte)(10 + link);
@@ -209,7 +209,7 @@ namespace Nucleus.Integrations.Unity.Tests
                 Assert.AreEqual(clientSentValue, serverReceivedValue, $"The client's message never reached the server over Steam on link [{link}].");
                 Assert.AreEqual(serverSentValue, clientReceivedValue, $"The server's message never reached the client over Steam on link [{link}].");
 
-                yield return WaitForTask(clientTransport.DisconnectLocalConnectionAsync(NetworkRole.Client));
+                yield return WaitForTask(clientTransport.DisconnectAsync(NetworkRole.Client));
                 yield return WaitUntil(() => serverTransportManagerCore.ActiveConnections.Count == 0);
                 Assert.AreEqual(0, serverTransportManagerCore.ActiveConnections.Count, $"The server still held the client after it left on link [{link}].");
             }

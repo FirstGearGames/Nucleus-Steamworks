@@ -311,7 +311,7 @@ namespace Nucleus.Integrations.Unity.Tests
             serverTransport.CoreManager.MessageManager.UnregisterMessageHandler<SteamProbeMessage>(OnServerReceivedProbe);
             clientTransport.CoreManager.MessageManager.UnregisterMessageHandler<SteamProbeMessage>(OnClientReceivedProbe);
 
-            yield return WaitForTask(clientTransport.DisconnectLocalConnectionAsync(NetworkRole.Client));
+            yield return WaitForTask(clientTransport.DisconnectAsync(NetworkRole.Client));
             yield return WaitUntil(() => serverTransportManagerCore.ActiveConnections.Count == 0, MaximumWaitSeconds);
             Assert.AreEqual(0, serverTransportManagerCore.ActiveConnections.Count, "The game server still held the client after it left.");
             Assert.IsFalse(serverTransport.TryGetLicenseOwnerSteamId(remoteClientConnectionId, out ulong _), "The license owner outlived the client it was recorded for.");
