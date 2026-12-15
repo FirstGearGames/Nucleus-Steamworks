@@ -159,7 +159,7 @@ namespace Nucleus.Integrations.Unity.Tests
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
             SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
-            serverTransport.Configuration.Port = port;
+            serverTransport.Configuration.ServerPort = port;
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
             yield return WaitUntil(() => serverTransportManagerCore.IsServerStarted);
@@ -239,7 +239,7 @@ namespace Nucleus.Integrations.Unity.Tests
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
             SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
-            serverTransport.Configuration.Port = port;
+            serverTransport.Configuration.ServerPort = port;
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
             yield return WaitForTask(serverTransportManager.StartClientAsync());
@@ -306,7 +306,7 @@ namespace Nucleus.Integrations.Unity.Tests
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
             SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
-            serverTransport.Configuration.Port = port;
+            serverTransport.Configuration.ServerPort = port;
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
 
@@ -422,7 +422,7 @@ namespace Nucleus.Integrations.Unity.Tests
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
             SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
-            serverTransport.Configuration.Port = port;
+            serverTransport.Configuration.ServerPort = port;
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
 
@@ -479,7 +479,7 @@ namespace Nucleus.Integrations.Unity.Tests
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
             SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
-            serverTransport.Configuration.Port = port;
+            serverTransport.Configuration.ServerPort = port;
             serverTransport.ShareSteamIdsEnabled = isShared;
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
@@ -555,7 +555,7 @@ namespace Nucleus.Integrations.Unity.Tests
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
             SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
-            serverTransport.Configuration.Port = port;
+            serverTransport.Configuration.ServerPort = port;
 
             yield return WaitForTask(serverTransportManager.StartServerAsync());
 
@@ -633,7 +633,7 @@ namespace Nucleus.Integrations.Unity.Tests
             TransportManager serverTransportManagerCore = serverCoreManager.CoreManager.TransportManager;
             SteamSockets serverTransport = (SteamSockets)serverTransportManagerCore.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
-            serverTransport.Configuration.Port = port;
+            serverTransport.Configuration.ServerPort = port;
             // Slow enough that the burst takes about half a second to leave, so anything queued behind it would plainly wait.
             serverTransport.SendRateKilobytesPerSecond = 768;
 
@@ -712,7 +712,7 @@ namespace Nucleus.Integrations.Unity.Tests
 
             Assert.AreEqual("203.0.113.7:27015", steamSockets.RemoteAddress, "The address argument was not applied.");
             Assert.AreEqual(76561198012345678UL, steamSockets.RemoteSteamId, "The Steam ID argument was not applied.");
-            Assert.AreEqual(27016, steamSockets.Configuration.Port, "The port argument was not applied.");
+            Assert.AreEqual(27016, steamSockets.Configuration.ServerPort, "The port argument was not applied.");
 
             LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("is not a Steam ID"));
             steamSockets.ApplyCommandLineArguments(new CommandLineArguments(new[] { "-steamid", "someone" }));
@@ -1055,7 +1055,7 @@ namespace Nucleus.Integrations.Unity.Tests
         {
             SteamSockets steamSockets = (SteamSockets)unityTransportManager.GetComponent<UnityCoreManager>().CoreManager.TransportManager.Transports[0];
             steamSockets.Addressing = SteamAddressing.IpAddress;
-            steamSockets.Configuration.Port = port;
+            steamSockets.Configuration.ServerPort = port;
 
             return steamSockets;
         }

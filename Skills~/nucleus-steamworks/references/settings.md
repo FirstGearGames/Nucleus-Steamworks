@@ -11,7 +11,7 @@ Values are copied into the engine `SteamSockets` each time the `UnityTransportMa
 | Is Relay Only Enabled (`_isRelayOnlyEnabled`) | `IsRelayOnlyEnabled` | `true` | Carries Steam ID and fake IP links over Valve's relay only, so no player learns another's IP address: Steam shares no ICE candidates (`k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable` is disabled on the listen socket and the client's link). Off lets Steam connect two players directly when their Steam settings allow it, which can lower ping. Unused under IP Address. Shown for Steam ID and Fake IP. |
 | Remote Address (`_remoteAddress`) | `RemoteAddress` | empty | The address a client connects to under IP Address or Fake IP, with an optional port, such as `203.0.113.7:7777`. Empty, `localhost` or a loopback address joins its own server. Host names are not looked up. Read when the client connects. |
 | Expected Server Steam Id (`_expectedServerSteamId`) | `ExpectedServerSteamId` | `0` | The Steam ID the server a client reaches under IP Address or Fake IP must have, such as the one a server list shows beside the address. Once the link connects, a server Steam authenticated as any other account, or could not authenticate, is refused: the client closes the link and logs both IDs. 0 accepts whichever server answers. Unused under Steam ID, where `RemoteSteamId` already names the server. Leave it at 0 when hosts migrate, since the client rejoins whoever takes over. Read when the client connects. Shown for IP Address and Fake IP. |
-| Port (`_port`) | `Configuration.Port` | `7777` | The port the server listens on under IP Address, and the port a client uses when its address names none. Shown for IP Address. |
+| Port (`_port`) | `Configuration.ServerPort` | `7777` | The port the server listens on under IP Address, and the port a client uses when its address names none. Shown for IP Address. |
 | Bind Address (`_bindAddress`) | `TrySetBindAddress(string)` | empty | The local address the server listens on under IP Address. Empty listens on every interface. A value that is not an IP address fails the server start. Shown for IP Address. |
 | Is Game Server (`_isGameServer`) | `IsGameServer` | `false` | Serves through Steam's game server interface, for a dedicated server. Leave it off when a player hosts. A client always uses the player's interface. Read when the server starts. |
 | Maximum Connections (`_maximumConnections`) | `SetMaximumConnections(uint)` | `0` | The most clients the server accepts at once. 0 accepts any number. A host's own client takes one place. Applies to connections accepted after the call, on a running server too. |
@@ -70,6 +70,6 @@ Read only when the game calls `ApplyCommandLineArguments()` on the transport.
 
 | Flag | Constant | Sets |
 |---|---|---|
-| `-port` | `Transport.PortArgument` | `Configuration.Port` |
+| `-port` | `Transport.PortArgument` | `Configuration.ServerPort` |
 | `-address` | `SteamSockets.AddressArgument` | `RemoteAddress` |
 | `-steamid` | `SteamSockets.SteamIdArgument` | `RemoteSteamId`; a value that is not a Steam ID logs an error |

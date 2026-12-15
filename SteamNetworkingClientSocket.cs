@@ -161,7 +161,7 @@ namespace Nucleus.Integrations.Unity.Transports
             // A fake IP address is dialled exactly as a real one is; Steam recognises it and routes the link over its relay.
             bool isIpAddressing = addressing is SteamAddressing.IpAddress or SteamAddressing.FakeIp;
             string remoteAddress = steamSockets.RemoteAddress;
-            ushort port = steamSockets.Configuration.Port;
+            ushort port = steamSockets.Configuration.ServerPort;
             SteamNetworkingIPAddr remoteIpAddress = default;
             bool isRemoteIpAddressRead = isIpAddressing && SteamSocketsInterface.TryParseIpAddress(remoteAddress, port, out remoteIpAddress);
 

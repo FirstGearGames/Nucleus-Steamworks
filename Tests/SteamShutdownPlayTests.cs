@@ -151,7 +151,7 @@ namespace Nucleus.Integrations.Unity.Tests
         {
             SteamSockets steamSockets = (SteamSockets)unityCoreManager.CoreManager.TransportManager.Transports[0];
             steamSockets.Addressing = SteamAddressing.IpAddress;
-            steamSockets.Configuration.Port = port;
+            steamSockets.Configuration.ServerPort = port;
         }
 
         /// <summary>

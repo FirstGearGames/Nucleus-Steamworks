@@ -268,7 +268,7 @@ namespace Nucleus.Integrations.Unity.Transports
             // An address that already carries a port is kept as it is; the client adds the configured one only when it names none.
             hostedCredential = SteamSocketsInterface.TryParseIpAddress(address, defaultPort: 0, out SteamNetworkingIPAddr ipAddress) && ipAddress.m_port != 0
                 ? address
-                : $"{address}:{_steamSockets.Configuration.Port}";
+                : $"{address}:{_steamSockets.Configuration.ServerPort}";
 
             // The directory carries a credential of limited length, and a full IPv6 address with its port can run past it.
             if (hostedCredential.Length <= NewfarmWireFormat.MaximumTextLength)

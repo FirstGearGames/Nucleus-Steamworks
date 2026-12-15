@@ -179,7 +179,7 @@ namespace Nucleus.Integrations.Unity.Tests
             CoreManager server = serverCoreManager.CoreManager;
             SteamSockets serverTransport = (SteamSockets)server.TransportManager.Transports[0];
             serverTransport.Addressing = SteamAddressing.IpAddress;
-            serverTransport.Configuration.Port = port;
+            serverTransport.Configuration.ServerPort = port;
             serverTransport.SendRateKilobytesPerSecond = sendRateKilobytesPerSecond;
             server.ServerManager.MaximumObjectKilobytesPerTick = maximumObjectKilobytesPerTick;
 

@@ -173,7 +173,7 @@ namespace Nucleus.Integrations.Unity.Transports
                 {
                     Configuration configuration = steamSockets.Configuration;
 
-                    if (!SteamSocketsInterface.TryParseIpAddress(configuration.BindAddress, configuration.Port, out SteamNetworkingIPAddr bindAddress))
+                    if (!SteamSocketsInterface.TryParseIpAddress(configuration.BindAddress, configuration.ServerPort, out SteamNetworkingIPAddr bindAddress))
                     {
                         Logger<SteamNetworkingServerSocket>.LogError($"Bind address [{configuration.BindAddress}] is not an IP address. Leave it empty to listen on every interface.");
 

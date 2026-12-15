@@ -481,7 +481,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
         /// <inheritdoc/>
         /// <remarks>Steam traffic is always a real network path, even between two clients on one machine, so the security checks stay on.</remarks>
-        public override bool IsLocalTransport() => false;
+        public override bool IsOfflineTransport() => false;
 
         /// <inheritdoc/>
         /// <remarks>Takes effect for connections accepted after the call, including on a server that is already running.</remarks>

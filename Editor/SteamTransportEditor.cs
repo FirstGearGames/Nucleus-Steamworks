@@ -507,7 +507,7 @@ namespace Nucleus.Integrations.Unity.Editor
             {
                 case SteamAddressing.IpAddress:
                     label = "Server port";
-                    copyText = steamSockets.Configuration.Port.ToString();
+                    copyText = steamSockets.Configuration.ServerPort.ToString();
 
                     break;
                 case SteamAddressing.FakeIp:

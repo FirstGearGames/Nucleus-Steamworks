@@ -297,7 +297,7 @@ namespace Nucleus.Integrations.Unity.Transports
             _steamSockets.IsGameServer = _isGameServer;
             _steamSockets.SetMaximumConnections(_maximumConnections);
             _steamSockets.MaximumConnectionsPerSteamId = _maximumConnectionsPerSteamId;
-            _steamSockets.Configuration.Port = _port;
+            _steamSockets.Configuration.ServerPort = _port;
             _steamSockets.TrySetBindAddress(_bindAddress);
             _steamSockets.Configuration.MaximumTransmissionUnit = _maximumTransmissionUnit;
             _steamSockets.SendRateKilobytesPerSecond = _sendRateKilobytesPerSecond;

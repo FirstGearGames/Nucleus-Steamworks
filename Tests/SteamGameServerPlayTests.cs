@@ -670,7 +670,7 @@ namespace Nucleus.Integrations.Unity.Tests
             SteamSockets steamSockets = (SteamSockets)unityTransportManager.GetComponent<UnityCoreManager>().CoreManager.TransportManager.Transports[0];
             steamSockets.IsGameServer = isGameServer;
             steamSockets.Addressing = addressing;
-            steamSockets.Configuration.Port = port;
+            steamSockets.Configuration.ServerPort = port;
 
             return steamSockets;
         }
