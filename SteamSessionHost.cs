@@ -1,5 +1,6 @@
 // Matches Steamworks.NET's own switch, so this compiles out wherever Steamworks.NET does, not only where it is missing.
 #if NUCLEUS_STEAMWORKS && !DISABLESTEAMWORKS && (UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX || UNITY_STANDALONE_OSX || UNITY_ANDROID || STEAMWORKS_WIN || STEAMWORKS_LIN_OSX)
+using System;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -43,7 +44,7 @@ namespace Nucleus.Integrations.Unity.Transports
         {
             get
             {
-                if (!IsHostingLinkUp)
+                if (!IsHosting)
                 {
                     _hostedCredential = string.Empty;
 
@@ -58,10 +59,22 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <inheritdoc/>
-        public bool IsHostingLinkUp => IsLocalStateConnected(NetworkRole.Server);
+        public bool IsHosting => IsLocalStateConnected(NetworkRole.Server);
 
         /// <inheritdoc/>
-        public bool IsJoinedLinkUp => IsLocalStateConnected(NetworkRole.Client);
+        public bool IsJoined => IsLocalStateConnected(NetworkRole.Client);
+
+        /// <summary>
+        /// Renamed to <see cref="IsHosting"/>.
+        /// </summary>
+        [Obsolete("IsHostingLinkUp was renamed to IsHosting; use IsHosting instead.")]
+        public bool IsHostingLinkUp => IsHosting;
+
+        /// <summary>
+        /// Renamed to <see cref="IsJoined"/>.
+        /// </summary>
+        [Obsolete("IsJoinedLinkUp was renamed to IsJoined; use IsJoined instead.")]
+        public bool IsJoinedLinkUp => IsJoined;
 
         /// <summary>
         /// The address other peers reach this peer's server at when peers are addressed by IP, such as a public address with a forwarded
