@@ -198,7 +198,7 @@ namespace Nucleus.Integrations.Unity.Transports
         {
             _hostedCredential = string.Empty;
 
-            if (!_steamSockets.TryGetConnection(NetworkRole.Server, out Connection _))
+            if (!_steamSockets.TryGetLocalConnection(NetworkRole.Server, out Connection _))
                 return;
 
             await _steamSockets.DisconnectLocalConnectionAsync(NetworkRole.Server);
@@ -207,7 +207,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <inheritdoc/>
         public async Task LeaveAsync()
         {
-            if (!_steamSockets.TryGetConnection(NetworkRole.Client, out Connection _))
+            if (!_steamSockets.TryGetLocalConnection(NetworkRole.Client, out Connection _))
                 return;
 
             await _steamSockets.DisconnectLocalConnectionAsync(NetworkRole.Client);
@@ -286,7 +286,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="networkRole">Which side to ask about.</param>
         /// <returns><see langword="true"/> when that side is connected.</returns>
-        private bool IsLinkUp(NetworkRole networkRole) => _steamSockets.TryGetConnection(networkRole, out Connection connection) && connection.LocalState is LocalConnectionState.Connected;
+        private bool IsLinkUp(NetworkRole networkRole) => _steamSockets.TryGetLocalConnection(networkRole, out Connection connection) && connection.LocalState is LocalConnectionState.Connected;
 
         /// <summary>
         /// Returns this machine's first IPv4 address that is not loopback, or an empty string when it has none.
