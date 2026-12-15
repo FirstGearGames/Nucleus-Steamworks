@@ -128,8 +128,8 @@ namespace Nucleus.Integrations.Unity.Transports
             _steamSockets = steamSockets;
 
             coreManager.ServerManager.SetAuthenticator(this);
-            coreManager.ServerManager.ClientDisconnecting += ServerManager_OnClientDisconnecting;
-            coreManager.TransportManager.ConnectionLocalStateChanged += TransportManager_OnConnectionLocalStateChanged;
+            coreManager.ServerManager.ClientDisconnecting += OnClientDisconnecting;
+            coreManager.TransportManager.ConnectionLocalStateChanged += OnConnectionLocalStateChanged;
             coreManager.MessageManager.RegisterMessageHandler<SteamAuthTicketMessage>(OnTicketReceived);
             coreManager.MessageManager.RegisterMessageHandler<SteamAuthRevokedNotice>(OnRevokedNoticeReceived);
             coreManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(this);
@@ -191,8 +191,8 @@ namespace Nucleus.Integrations.Unity.Transports
             CancelOwnTicket();
 
             _coreManager.ServerManager.SetAuthenticator(clientAuthenticator: null);
-            _coreManager.ServerManager.ClientDisconnecting -= ServerManager_OnClientDisconnecting;
-            _coreManager.TransportManager.ConnectionLocalStateChanged -= TransportManager_OnConnectionLocalStateChanged;
+            _coreManager.ServerManager.ClientDisconnecting -= OnClientDisconnecting;
+            _coreManager.TransportManager.ConnectionLocalStateChanged -= OnConnectionLocalStateChanged;
             _coreManager.MessageManager.UnregisterMessageHandler<SteamAuthTicketMessage>(OnTicketReceived);
             _coreManager.MessageManager.UnregisterMessageHandler<SteamAuthRevokedNotice>(OnRevokedNoticeReceived);
             _coreManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
@@ -356,7 +356,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Asks Steam for this peer's ticket when its client links up to another peer's server, and cancels it when the link drops.
         /// </summary>
         /// <param name="connectionStateChange">The state change that was raised.</param>
-        private void TransportManager_OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
+        private void OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
         {
             if (connectionStateChange.IsRemoteStateChange || connectionStateChange.NetworkRole is not NetworkRole.Client)
                 return;
@@ -373,7 +373,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Ends a departing client's auth session, which Steam would otherwise keep open.
         /// </summary>
         /// <param name="connection">The departing client.</param>
-        private void ServerManager_OnClientDisconnecting(Connection connection)
+        private void OnClientDisconnecting(Connection connection)
         {
             _awaitingTicketSteamIdsByConnection.Remove(connection);
             StopSession(connection);

@@ -6,6 +6,7 @@ using Nucleus.Managers.Messages;
 using Nucleus.Transports;
 using Steamworks;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Nucleus.Integrations.Unity.Transports
 {
@@ -15,7 +16,7 @@ namespace Nucleus.Integrations.Unity.Transports
     /// </summary>
     /// <remarks>
     /// Put it on the GameObject holding the <see cref="UnityCoreManager"/>, the <see cref="UnityTransportManager"/> and the
-    /// <see cref="SteamTransport"/>, pick <see cref="SteamLinkProbeRole.Host"/> on one machine and <see cref="SteamLinkProbeRole.Client"/>
+    /// <see cref="SteamTransport"/>, pick <see cref="SteamConnectionProbeRole.Host"/> on one machine and <see cref="SteamConnectionProbeRole.Client"/>
     /// with the host's Steam ID on the other, and enter play mode on both. The host logs its own Steam ID first.
     /// Read the host's log for whether probes arrive, and the client's for whether echoes come back and whether Steam refused a send. A
     /// probe that never arrives while the server's received byte count still climbs points at the engine; one that leaves no trace on
@@ -23,15 +24,15 @@ namespace Nucleus.Integrations.Unity.Transports
     /// Starts Steam itself unless told something else in the game does.
     /// </remarks>
     [DisallowMultipleComponent]
-    [NucleusHelpUrl(typeof(SteamLinkProbe))]
-    public class SteamLinkProbe : MonoBehaviour
+    [NucleusHelpUrl(typeof(SteamConnectionProbe))]
+    public class SteamConnectionProbe : MonoBehaviour
     {
         /// <summary>
         /// Which side of the link this machine plays.
         /// </summary>
         [SerializeField]
         [Tooltip("Host starts a server with its own client. Client connects to the host's Steam ID and sends the probes.")]
-        private SteamLinkProbeRole _role = SteamLinkProbeRole.Host;
+        private SteamConnectionProbeRole _role = SteamConnectionProbeRole.Host;
         /// <summary>
         /// The Steam ID a client connects to.
         /// </summary>
@@ -49,7 +50,8 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         [SerializeField]
         [Tooltip("Start Steam and run its callbacks here. Turn off when something else in the game already does.")]
-        private bool _isSteamStartedHere = true;
+        [FormerlySerializedAs("_isSteamStartedHere")]
+        private bool _startSteamEnabled = true;
 
         /// <summary>
         /// The transport carrying the link, once added.
@@ -101,13 +103,13 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         private void Awake()
         {
-            if (!_isSteamStartedHere)
+            if (!_startSteamEnabled)
                 return;
 
             _isSteamStarted = SteamAPI.Init();
 
             if (!_isSteamStarted)
-                Debug.LogError("[SteamLinkProbe] Steam could not be started. Run the Steam client, sign in, and put a steam_appid.txt holding an app id (480 for testing) beside the project.");
+                Debug.LogError("[SteamConnectionProbe] Steam could not be started. Run the Steam client, sign in, and put a steam_appid.txt holding an app id (480 for testing) beside the project.");
         }
 
         /// <summary>
@@ -122,12 +124,12 @@ namespace Nucleus.Integrations.Unity.Transports
             // Compared with ==, which is how Unity reports a component that is not there.
             if (_unityCoreManager == null || unityTransportManager == null || steamTransport == null)
             {
-                Debug.LogError("[SteamLinkProbe] Put this on the GameObject that holds the UnityCoreManager, the UnityTransportManager and the SteamTransport.");
+                Debug.LogError("[SteamConnectionProbe] Put this on the GameObject that holds the UnityCoreManager, the UnityTransportManager and the SteamTransport.");
 
                 return;
             }
 
-            if (_role is SteamLinkProbeRole.Client)
+            if (_role is SteamConnectionProbeRole.Client)
                 steamTransport.RemoteSteamId = _hostSteamId;
 
             await unityTransportManager.EnsureAddedAsync();
@@ -140,25 +142,25 @@ namespace Nucleus.Integrations.Unity.Transports
 
             if (_steamSockets is null)
             {
-                Debug.LogError("[SteamLinkProbe] No Steam transport was added. Make the SteamTransport the only NetworkTransport on this GameObject and its children.");
+                Debug.LogError("[SteamConnectionProbe] No Steam transport was added. Make the SteamTransport the only NetworkTransport on this GameObject and its children.");
 
                 return;
             }
 
-            _steamSockets.SendFailed += SteamSockets_OnSendFailed;
-            _unityCoreManager.CoreManager.TransportManager.ConnectionLocalStateChanged += TransportManager_OnConnectionLocalStateChanged;
-            _unityCoreManager.CoreManager.ClientManager.LocalClientAuthenticated += ClientManager_OnLocalClientAuthenticated;
-            _unityCoreManager.CoreManager.MessageManager.RegisterMessageHandler<SteamLinkProbeMessage>(OnProbeReceived);
+            _steamSockets.SendFailed += OnSendFailed;
+            _unityCoreManager.CoreManager.TransportManager.ConnectionLocalStateChanged += OnConnectionLocalStateChanged;
+            _unityCoreManager.CoreManager.ClientManager.LocalClientAuthenticated += OnLocalClientAuthenticated;
+            _unityCoreManager.CoreManager.MessageManager.RegisterMessageHandler<SteamConnectionProbeMessage>(OnProbeReceived);
 
-            if (_role is SteamLinkProbeRole.Host)
+            if (_role is SteamConnectionProbeRole.Host)
             {
-                Debug.Log($"[SteamLinkProbe] Hosting as Steam ID [{SteamUser.GetSteamID().m_SteamID}] over [{_steamSockets.Addressing}]. Give this ID to the client.");
+                Debug.Log($"[SteamConnectionProbe] Hosting as Steam ID [{SteamUser.GetSteamID().m_SteamID}] over [{_steamSockets.Addressing}]. Give this ID to the client.");
 
                 await unityTransportManager.StartHostAsync();
             }
             else
             {
-                Debug.Log($"[SteamLinkProbe] Connecting as Steam ID [{SteamUser.GetSteamID().m_SteamID}] to host [{_hostSteamId}] over [{_steamSockets.Addressing}].");
+                Debug.Log($"[SteamConnectionProbe] Connecting as Steam ID [{SteamUser.GetSteamID().m_SteamID}] to host [{_hostSteamId}] over [{_steamSockets.Addressing}].");
 
                 await unityTransportManager.StartClientAsync();
             }
@@ -181,7 +183,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             _nextIntervalTime = Time.unscaledTime + _intervalSeconds;
 
-            if (_role is SteamLinkProbeRole.Host)
+            if (_role is SteamConnectionProbeRole.Host)
                 LogHost();
             else
                 SendAndLogClient();
@@ -198,13 +200,13 @@ namespace Nucleus.Integrations.Unity.Transports
         private void OnDestroy()
         {
             if (_steamSockets is not null)
-                _steamSockets.SendFailed -= SteamSockets_OnSendFailed;
+                _steamSockets.SendFailed -= OnSendFailed;
 
             if (_unityCoreManager != null && _unityCoreManager.CoreManager is not null)
             {
-                _unityCoreManager.CoreManager.TransportManager.ConnectionLocalStateChanged -= TransportManager_OnConnectionLocalStateChanged;
-                _unityCoreManager.CoreManager.ClientManager.LocalClientAuthenticated -= ClientManager_OnLocalClientAuthenticated;
-                _unityCoreManager.CoreManager.MessageManager.UnregisterMessageHandler<SteamLinkProbeMessage>(OnProbeReceived);
+                _unityCoreManager.CoreManager.TransportManager.ConnectionLocalStateChanged -= OnConnectionLocalStateChanged;
+                _unityCoreManager.CoreManager.ClientManager.LocalClientAuthenticated -= OnLocalClientAuthenticated;
+                _unityCoreManager.CoreManager.MessageManager.UnregisterMessageHandler<SteamConnectionProbeMessage>(OnProbeReceived);
             }
 
             if (_isSteamStarted)
@@ -232,7 +234,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             long totalBytesReceived = transportManager.TotalBytesReceived;
 
-            _statusLine = $"[SteamLinkProbe] Host: [{remoteClientCount}] remote client(s), [{totalBytesReceived - _lastTotalBytesReceived}] bytes received this interval, [{_sendFailedCount}] refused sends.{probeCounts}";
+            _statusLine = $"[SteamConnectionProbe] Host: [{remoteClientCount}] remote client(s), [{totalBytesReceived - _lastTotalBytesReceived}] bytes received this interval, [{_sendFailedCount}] refused sends.{probeCounts}";
             _lastTotalBytesReceived = totalBytesReceived;
 
             Debug.Log(_statusLine);
@@ -248,11 +250,11 @@ namespace Nucleus.Integrations.Unity.Transports
 
             if (isAuthenticated && localClientConnection.EnsureGetServerConnection(out Connection serverConnection))
             {
-                serverConnection.SendMessage(Channel.Reliable, new SteamLinkProbeMessage { Sequence = ++_sentProbeCount, IsReliable = true });
-                serverConnection.SendMessage(Channel.Unreliable, new SteamLinkProbeMessage { Sequence = ++_sentProbeCount, IsReliable = false });
+                serverConnection.SendMessage(Channel.Reliable, new SteamConnectionProbeMessage { Sequence = ++_sentProbeCount, IsReliable = true });
+                serverConnection.SendMessage(Channel.Unreliable, new SteamConnectionProbeMessage { Sequence = ++_sentProbeCount, IsReliable = false });
             }
 
-            _statusLine = $"[SteamLinkProbe] Client: authenticated [{isAuthenticated}], [{_sentProbeCount}] probes sent, [{_echoCount}] echoes back, [{_sendFailedCount}] refused sends.";
+            _statusLine = $"[SteamConnectionProbe] Client: authenticated [{isAuthenticated}], [{_sentProbeCount}] probes sent, [{_echoCount}] echoes back, [{_sendFailedCount}] refused sends.";
 
             Debug.Log(_statusLine);
         }
@@ -261,10 +263,10 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Counts a probe on the host and echoes it, or counts an echo on the client.
         /// </summary>
         /// <param name="messageContext">Who sent it and on which channel.</param>
-        /// <param name="steamLinkProbeMessage">The probe.</param>
-        private void OnProbeReceived(in MessageContext messageContext, SteamLinkProbeMessage steamLinkProbeMessage)
+        /// <param name="steamConnectionProbeMessage">The probe.</param>
+        private void OnProbeReceived(in MessageContext messageContext, SteamConnectionProbeMessage steamConnectionProbeMessage)
         {
-            if (_role is SteamLinkProbeRole.Client)
+            if (_role is SteamConnectionProbeRole.Client)
             {
                 _echoCount++;
 
@@ -276,28 +278,28 @@ namespace Nucleus.Integrations.Unity.Transports
             _probeCountsByConnectionId.TryGetValue(senderConnection.Id, out uint probeCount);
             _probeCountsByConnectionId[senderConnection.Id] = probeCount + 1;
 
-            senderConnection.SendMessage(messageContext.Channel, steamLinkProbeMessage);
+            senderConnection.SendMessage(messageContext.Channel, steamConnectionProbeMessage);
         }
 
         /// <summary>
         /// Logs this machine's own link coming up or going down, on either side, as it happens.
         /// </summary>
         /// <param name="connectionStateChange">The change.</param>
-        private void TransportManager_OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
+        private void OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
         {
             LocalConnectionState localConnectionState = connectionStateChange.Connection.LocalState;
 
             if (localConnectionState is LocalConnectionState.Connected)
-                Debug.Log($"[SteamLinkProbe] The [{connectionStateChange.NetworkRole}] side is connected.");
+                Debug.Log($"[SteamConnectionProbe] The [{connectionStateChange.NetworkRole}] side is connected.");
             else if (localConnectionState is LocalConnectionState.Disconnected)
-                Debug.LogWarning($"[SteamLinkProbe] The [{connectionStateChange.NetworkRole}] side lost its link.");
+                Debug.LogWarning($"[SteamConnectionProbe] The [{connectionStateChange.NetworkRole}] side lost its link.");
         }
 
         /// <summary>
         /// Logs this machine's client being admitted by the server, which is when probes start.
         /// </summary>
         /// <param name="localClientConnection">This machine's client.</param>
-        private void ClientManager_OnLocalClientAuthenticated(Connection localClientConnection) => Debug.Log($"[SteamLinkProbe] Authenticated with the server as client [{localClientConnection.Id}].");
+        private void OnLocalClientAuthenticated(Connection localClientConnection) => Debug.Log($"[SteamConnectionProbe] Authenticated with the server as client [{localClientConnection.Id}].");
 
         /// <summary>
         /// Logs a send Steam refused, with its reason.
@@ -306,11 +308,11 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <param name="connection">Who the packet was for.</param>
         /// <param name="channel">The channel it was sent on.</param>
         /// <param name="result">Steam's reason.</param>
-        private void SteamSockets_OnSendFailed(NetworkRole networkRole, Connection connection, Channel channel, EResult result)
+        private void OnSendFailed(NetworkRole networkRole, Connection connection, Channel channel, EResult result)
         {
             _sendFailedCount++;
 
-            Debug.LogWarning($"[SteamLinkProbe] Steam refused a [{channel}] send from the [{networkRole}] side to [{(connection is null ? "nobody" : connection.RemoteAddress)}]: [{result}].");
+            Debug.LogWarning($"[SteamConnectionProbe] Steam refused a [{channel}] send from the [{networkRole}] side to [{(connection is null ? "nobody" : connection.RemoteAddress)}]: [{result}].");
         }
     }
 }

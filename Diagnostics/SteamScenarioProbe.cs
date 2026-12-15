@@ -17,7 +17,7 @@ namespace Nucleus.Integrations.Unity.Transports
     /// </summary>
     /// <remarks>
     /// Drop it into a scene whose demo driver spawns a player object per client and gives that client control, such as
-    /// <c>Spawning/PlayerObjects</c>, set <see cref="SteamLinkProbeRole.Host"/> or <see cref="SteamLinkProbeRole.Client"/> with the host's
+    /// <c>Spawning/PlayerObjects</c>, set <see cref="SteamConnectionProbeRole.Host"/> or <see cref="SteamConnectionProbeRole.Client"/> with the host's
     /// Steam ID, and set the demo driver's own starting role to match. It adds a <see cref="SteamTransport"/> before the driver starts and
     /// starts Steam itself.
     /// The calls are made with <see cref="RpcSendAccess.AnyClient"/>, which the host sets on every player object as it appears.
@@ -33,7 +33,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         [SerializeField]
         [Tooltip("Host counts what arrives. Client moves its player object and calls the server. Set the demo driver's starting role to match.")]
-        private SteamLinkProbeRole _role = SteamLinkProbeRole.Host;
+        private SteamConnectionProbeRole _role = SteamConnectionProbeRole.Host;
         /// <summary>
         /// The Steam ID a client connects to.
         /// </summary>
@@ -115,10 +115,10 @@ namespace Nucleus.Integrations.Unity.Transports
             if (steamTransport == null)
                 steamTransport = unityTransportManager.gameObject.AddComponent<SteamTransport>();
 
-            if (_role is SteamLinkProbeRole.Client)
+            if (_role is SteamConnectionProbeRole.Client)
                 steamTransport.RemoteSteamId = _hostSteamId;
 
-            Debug.Log($"[SteamScenarioProbe] [{_role}] as Steam ID [{SteamUser.GetSteamID().m_SteamID}]{(_role is SteamLinkProbeRole.Client ? $", connecting to host [{_hostSteamId}]" : string.Empty)}. Set the demo driver's starting role to [{_role}].");
+            Debug.Log($"[SteamScenarioProbe] [{_role}] as Steam ID [{SteamUser.GetSteamID().m_SteamID}]{(_role is SteamConnectionProbeRole.Client ? $", connecting to host [{_hostSteamId}]" : string.Empty)}. Set the demo driver's starting role to [{_role}].");
 
             _nextIntervalTime = Time.unscaledTime + _intervalSeconds;
         }
@@ -140,7 +140,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             _nextIntervalTime = Time.unscaledTime + _intervalSeconds;
 
-            if (_role is SteamLinkProbeRole.Host)
+            if (_role is SteamConnectionProbeRole.Host)
                 HookAndLogHost();
             else
                 CallAndLogClient();
@@ -173,7 +173,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             Transform playerTransform = nucleusBehaviour.transform;
 
-            float circleRadius = _role is SteamLinkProbeRole.Host ? _circleRadius * 2f : _circleRadius;
+            float circleRadius = _role is SteamConnectionProbeRole.Host ? _circleRadius * 2f : _circleRadius;
 
             playerTransform.position = new(Mathf.Cos(_circleAngle) * circleRadius, playerTransform.position.y, Mathf.Sin(_circleAngle) * circleRadius);
         }
@@ -189,7 +189,7 @@ namespace Nucleus.Integrations.Unity.Transports
             {
                 _sentCallCount++;
 
-                if (!nucleusBehaviour.NetworkSystem.TrySendRpc(RpcTarget.Server, Channel.Reliable, new SteamScenarioPingRpc { Sequence = _sentCallCount }))
+                if (!nucleusBehaviour.NetworkSystem.TrySendRpc(RpcTarget.Server, Channel.Reliable, new SteamScenarioProbeRpc { Sequence = _sentCallCount }))
                     _refusedCallCount++;
             }
 
@@ -218,7 +218,7 @@ namespace Nucleus.Integrations.Unity.Transports
                 if (_hookedSystems.Add(networkSystem))
                 {
                     networkSystem.TrySetRpcAccess(RpcSendAccess.AnyClient);
-                    networkSystem.RegisterRpcHandler<SteamScenarioPingRpc>(OnPingReceived);
+                    networkSystem.RegisterRpcHandler<SteamScenarioProbeRpc>(OnCallReceived);
                 }
 
                 uint controllerConnectionId = networkSystem.ControllerConnectionId;
@@ -239,9 +239,9 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Counts a call on the host, by who made it, and keeps it from being passed on.
         /// </summary>
         /// <param name="rpcContext">Who made the call.</param>
-        /// <param name="steamScenarioPingRpc">The call.</param>
+        /// <param name="steamScenarioProbeRpc">The call.</param>
         /// <returns><see cref="RpcRelayAction.Cancel"/>, since the call is for the server alone.</returns>
-        private RpcRelayAction OnPingReceived(in RpcContext rpcContext, SteamScenarioPingRpc steamScenarioPingRpc)
+        private RpcRelayAction OnCallReceived(in RpcContext rpcContext, SteamScenarioProbeRpc steamScenarioProbeRpc)
         {
             Connection senderConnection = rpcContext.SenderConnection;
 

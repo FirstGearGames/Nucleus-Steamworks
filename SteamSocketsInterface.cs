@@ -212,7 +212,7 @@ namespace Nucleus.Integrations.Unity.Transports
             }
 
             // A Steam ID or fake IP link is a peer-to-peer link, which Steam may otherwise move to a direct route; an IP address is dialled as given.
-            if (steamSockets.IsRelayOnlyEnabled && steamSockets.Addressing is SteamAddressing.SteamId or SteamAddressing.FakeIp)
+            if (steamSockets.RelayOnlyEnabled && steamSockets.Addressing is SteamAddressing.SteamId or SteamAddressing.FakeIp)
                 options.Add(CreateInt32Option(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable, Constants.k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Disable));
 
             if (isServer)
@@ -408,11 +408,11 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="isGameServer">True for the game server interface.</param>
         /// <param name="connection">The connection, or invalid for none.</param>
-        /// <param name="linkStatus">The status, when Steam reported one.</param>
+        /// <param name="steamConnectionStatus">The status, when Steam reported one.</param>
         /// <returns>True when Steam reported the connection's status; false for an invalid connection, or once Steam has shut down.</returns>
-        internal static bool TryGetLinkStatus(bool isGameServer, HSteamNetConnection connection, out SteamLinkStatus linkStatus)
+        internal static bool TryGetSteamConnectionStatus(bool isGameServer, HSteamNetConnection connection, out SteamConnectionStatus steamConnectionStatus)
         {
-            linkStatus = default;
+            steamConnectionStatus = default;
 
             if (connection == HSteamNetConnection.Invalid || IsShutDown(isGameServer))
                 return false;
@@ -427,7 +427,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (result is not EResult.k_EResultOK)
                 return false;
 
-            linkStatus = new(in realTimeStatus);
+            steamConnectionStatus = new(in realTimeStatus);
 
             return true;
         }

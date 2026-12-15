@@ -4,10 +4,10 @@ using Nucleus.Serializers;
 namespace Nucleus.Integrations.Unity.Transports
 {
     /// <summary>
-    /// One numbered probe a <see cref="SteamLinkProbe"/> client sends to the server, and the server echoes back.
+    /// One numbered probe a <see cref="SteamConnectionProbe"/> client sends to the server, and the server echoes back.
     /// </summary>
     [NetworkType]
-    public struct SteamLinkProbeMessage : IMessage
+    public struct SteamConnectionProbeMessage : IMessage
     {
         /// <inheritdoc/>
         public bool IsAuthenticationRequired => true;

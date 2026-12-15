@@ -8,10 +8,10 @@ namespace Nucleus.Integrations.Unity.Transports
     /// Steam's live view of one link: its ping, its quality each way, its rates and what is still queued on it.
     /// </summary>
     /// <remarks>
-    /// Read through <see cref="SteamSockets.TryGetLinkStatus"/>. Steam measures these itself, beside the engine's own round
+    /// Read through <see cref="SteamSockets.TryGetSteamConnectionStatus"/>. Steam measures these itself, beside the engine's own round
     /// trip time.
     /// </remarks>
-    public readonly struct SteamLinkStatus
+    public readonly struct SteamConnectionStatus
     {
         /// <summary>
         /// Steam's current estimate of the round trip time, in milliseconds.
@@ -63,7 +63,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Creates a new instance from Steam's own status.
         /// </summary>
         /// <param name="realTimeStatus">The status Steam reported.</param>
-        internal SteamLinkStatus(in SteamNetConnectionRealTimeStatus_t realTimeStatus)
+        internal SteamConnectionStatus(in SteamNetConnectionRealTimeStatus_t realTimeStatus)
         {
             PingMilliseconds = realTimeStatus.m_nPing;
             LocalQuality = realTimeStatus.m_flConnectionQualityLocal;

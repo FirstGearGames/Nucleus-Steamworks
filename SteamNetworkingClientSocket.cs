@@ -148,7 +148,7 @@ namespace Nucleus.Integrations.Unity.Transports
             {
                 Logger<SteamNetworkingClientSocket>.LogError("Steam is not initialised, so the client cannot start. Make sure Steam is initialised before the client starts.");
 
-                return Fail();
+                return AbandonConnect();
             }
 
             bool isHosting = serverSocket.State is LocalConnectionState.Connected;
@@ -213,7 +213,7 @@ namespace Nucleus.Integrations.Unity.Transports
             {
                 Logger<SteamNetworkingClientSocket>.LogError($"Could not connect to [{remoteTarget}]: {(isShutDown ? "Steam was shut down" : "Steam's network config did not arrive in time")}.");
 
-                return Fail();
+                return AbandonConnect();
             }
 
             _connectionStatusChangedCallback = SteamSocketsInterface.CreateStatusCallback(isGameServer: false, OnConnectionStatusChanged);
@@ -224,7 +224,7 @@ namespace Nucleus.Integrations.Unity.Transports
             {
                 Logger<SteamNetworkingClientSocket>.LogError($"Steam refused to connect to [{remoteTarget}]. Make sure Steam is initialised before the client starts.");
 
-                return Fail();
+                return AbandonConnect();
             }
 
             SteamSocketsInterface.ConfigureLanes(isGameServer: false, _steamConnection, _sendBuffers.LanePriorities, _sendBuffers.LaneWeights);
@@ -245,7 +245,7 @@ namespace Nucleus.Integrations.Unity.Transports
             {
                 Logger<SteamNetworkingClientSocket>.LogError($"Could not connect to [{remoteTarget}]{(isShutDown ? ": Steam was shut down" : string.Empty)}.");
 
-                return Fail();
+                return AbandonConnect();
             }
 
             // Checked once the link is up, when Steam has authenticated whoever answered at the address.
@@ -254,11 +254,11 @@ namespace Nucleus.Integrations.Unity.Transports
                 SteamSocketsInterface.CloseConnection(isGameServer: false, _steamConnection, UnexpectedServerReason, isLingerEnabled: false);
                 _steamConnection = HSteamNetConnection.Invalid;
 
-                return Fail();
+                return AbandonConnect();
             }
 
             if (!TryDriveLocalStateTo(NetworkRole.Client, LocalConnectionState.Connected))
-                return Fail();
+                return AbandonConnect();
 
             return ConnectionStateChangeResult.Success;
         }
@@ -371,7 +371,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             Nucleus.Managers.Transports.TransportManager.NotifyPacketFailed(outgoingPacket);
 
-            ((SteamSockets)Transport).NotifySendFailed(NetworkRole.Client, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
+            ((SteamSockets)Transport).RaiseSendFailed(NetworkRole.Client, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
         }
 
         /// <inheritdoc/>
@@ -447,14 +447,14 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Reads Steam's live status of the link to the server.
         /// </summary>
         /// <param name="connection">This socket's own Connection, or the one inbound packets from the server are attributed to.</param>
-        /// <param name="linkStatus">The status, when there is a Steam link to read.</param>
+        /// <param name="steamConnectionStatus">The status, when there is a Steam link to read.</param>
         /// <returns>True when <paramref name="connection"/> names this client's Steam link; a paired client has none.</returns>
-        internal bool TryGetLinkStatus(Connection connection, out SteamLinkStatus linkStatus)
+        internal bool TryGetSteamConnectionStatus(Connection connection, out SteamConnectionStatus steamConnectionStatus)
         {
             if (connection is not null && _pairedServerSocket is null && (ReferenceEquals(connection, Connection) || ReferenceEquals(connection, _serverStandIn)))
-                return SteamSocketsInterface.TryGetLinkStatus(isGameServer: false, _steamConnection, out linkStatus);
+                return SteamSocketsInterface.TryGetSteamConnectionStatus(isGameServer: false, _steamConnection, out steamConnectionStatus);
 
-            linkStatus = default;
+            steamConnectionStatus = default;
 
             return false;
         }
@@ -527,7 +527,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Unwinds a failed connect, leaving the socket as it was before it was tried.
         /// </summary>
         /// <returns>An unspecified failure, for the caller to return.</returns>
-        private ConnectionStateChangeResult Fail()
+        private ConnectionStateChangeResult AbandonConnect()
         {
             ReleaseSteam();
 

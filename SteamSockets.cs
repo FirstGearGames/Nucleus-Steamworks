@@ -155,6 +155,16 @@ namespace Nucleus.Integrations.Unity.Transports
         public uint ConnectTimeoutMilliseconds { get; set; }
 
         /// <summary>
+        /// Renamed to <see cref="RelayOnlyEnabled"/>.
+        /// </summary>
+        [Obsolete("IsRelayOnlyEnabled was renamed to RelayOnlyEnabled; use RelayOnlyEnabled instead.")]
+        public bool IsRelayOnlyEnabled
+        {
+            get => RelayOnlyEnabled;
+            set => RelayOnlyEnabled = value;
+        }
+
+        /// <summary>
         /// Whether a link addressed by Steam ID or by fake IP is carried over Valve's relay network only, so no peer learns another's IP
         /// address. On by default.
         /// </summary>
@@ -170,7 +180,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// address it is given.
         /// </para>
         /// </remarks>
-        public bool IsRelayOnlyEnabled { get; set; } = true;
+        public bool RelayOnlyEnabled { get; set; } = true;
 
         /// <summary>
         /// Whether the server tells every client the Steam ID of every other client, so each client's
@@ -320,10 +330,10 @@ namespace Nucleus.Integrations.Unity.Transports
         {
             await base.InitializeAsync(coreManager, transportId);
 
-            coreManager.ServerManager.ClientAuthenticated += ServerManager_OnClientAuthenticated;
-            coreManager.ServerManager.ClientDisconnecting += ServerManager_OnClientDisconnecting;
-            coreManager.ClientManager.LocalClientAuthenticated += ClientManager_OnLocalClientAuthenticated;
-            coreManager.TransportManager.ConnectionLocalStateChanged += TransportManager_OnConnectionLocalStateChanged;
+            coreManager.ServerManager.ClientAuthenticated += OnClientAuthenticated;
+            coreManager.ServerManager.ClientDisconnecting += OnClientDisconnecting;
+            coreManager.ClientManager.LocalClientAuthenticated += OnLocalClientAuthenticated;
+            coreManager.TransportManager.ConnectionLocalStateChanged += OnConnectionLocalStateChanged;
             coreManager.MessageManager.RegisterMessageHandler<SteamIdNotice>(OnSteamIdNoticeReceived);
 
             _isSubscribed = true;
@@ -465,10 +475,10 @@ namespace Nucleus.Integrations.Unity.Transports
 
             if (_isSubscribed)
             {
-                CoreManager.ServerManager.ClientAuthenticated -= ServerManager_OnClientAuthenticated;
-                CoreManager.ServerManager.ClientDisconnecting -= ServerManager_OnClientDisconnecting;
-                CoreManager.ClientManager.LocalClientAuthenticated -= ClientManager_OnLocalClientAuthenticated;
-                CoreManager.TransportManager.ConnectionLocalStateChanged -= TransportManager_OnConnectionLocalStateChanged;
+                CoreManager.ServerManager.ClientAuthenticated -= OnClientAuthenticated;
+                CoreManager.ServerManager.ClientDisconnecting -= OnClientDisconnecting;
+                CoreManager.ClientManager.LocalClientAuthenticated -= OnLocalClientAuthenticated;
+                CoreManager.TransportManager.ConnectionLocalStateChanged -= OnConnectionLocalStateChanged;
                 CoreManager.MessageManager.UnregisterMessageHandler<SteamIdNotice>(OnSteamIdNoticeReceived);
 
                 _isSubscribed = false;
@@ -500,24 +510,33 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <summary>
+        /// Renamed to <see cref="TryGetSteamConnectionStatus"/>.
+        /// </summary>
+        /// <param name="connection">A remote client on this peer's server, or, on a client, its link to the server.</param>
+        /// <param name="steamConnectionStatus">The status, when there is a Steam link to read.</param>
+        /// <returns>True when the Connection rides a Steam link.</returns>
+        [Obsolete("TryGetLinkStatus was renamed to TryGetSteamConnectionStatus; use TryGetSteamConnectionStatus instead.")]
+        public bool TryGetLinkStatus(Connection connection, out SteamConnectionStatus steamConnectionStatus) => TryGetSteamConnectionStatus(connection, out steamConnectionStatus);
+
+        /// <summary>
         /// Reads Steam's live status of the link carrying a Connection: its ping, quality, rates and what is queued on it.
         /// </summary>
         /// <param name="connection">A remote client on this peer's server, or, on a client, its link to the server.</param>
-        /// <param name="linkStatus">The status, when there is a Steam link to read.</param>
+        /// <param name="steamConnectionStatus">The status, when there is a Steam link to read.</param>
         /// <returns>True when the Connection rides a Steam link. A host's own client, paired in process, has none.</returns>
         /// <remarks>
         /// Steamworks.NET allocates a little marshalling each call, so read it at a display's pace, such as a few times a second, rather
         /// than every frame.
         /// </remarks>
-        public bool TryGetLinkStatus(Connection connection, out SteamLinkStatus linkStatus)
+        public bool TryGetSteamConnectionStatus(Connection connection, out SteamConnectionStatus steamConnectionStatus)
         {
-            if (ClientSocket is not null && ClientSocket.TryGetLinkStatus(connection, out linkStatus))
+            if (ClientSocket is not null && ClientSocket.TryGetSteamConnectionStatus(connection, out steamConnectionStatus))
                 return true;
 
-            if (ServerSocket is not null && ServerSocket.TryGetLinkStatus(connection, out linkStatus))
+            if (ServerSocket is not null && ServerSocket.TryGetSteamConnectionStatus(connection, out steamConnectionStatus))
                 return true;
 
-            linkStatus = default;
+            steamConnectionStatus = default;
 
             return false;
         }
@@ -553,7 +572,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <param name="connection">Who the packet was for.</param>
         /// <param name="channel">The channel it was sent on.</param>
         /// <param name="result">Steam's reason for refusing it.</param>
-        internal void NotifySendFailed(NetworkRole networkRole, Connection connection, Channel channel, EResult result)
+        internal void RaiseSendFailed(NetworkRole networkRole, Connection connection, Channel channel, EResult result)
         {
             try
             {
@@ -615,7 +634,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="connection">The client.</param>
         /// <remarks>A client's address on this transport is the Steam ID Steam authenticated for its link.</remarks>
-        private void ServerManager_OnClientAuthenticated(Connection connection)
+        private void OnClientAuthenticated(Connection connection)
         {
             if (connection.Transport != this || !ulong.TryParse(connection.RemoteAddress, out ulong steamId) || steamId == UnsetSteamId)
                 return;
@@ -641,7 +660,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Forgets a departing client's Steam ID and license owner on the server, and tells the remaining clients it left.
         /// </summary>
         /// <param name="connection">The departing client.</param>
-        private void ServerManager_OnClientDisconnecting(Connection connection)
+        private void OnClientDisconnecting(Connection connection)
         {
             // Forgotten on every departure: a client whose approval arrived while a kick was pending was never announced, so it holds an owner here and no Steam ID.
             _licenseOwnerSteamIdsByConnectionId.Remove(connection.Id);
@@ -659,7 +678,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="localClientConnection">This peer's own client Connection.</param>
         /// <remarks>A host skips it, since its server recorded the same client when it authenticated.</remarks>
-        private void ClientManager_OnLocalClientAuthenticated(Connection localClientConnection)
+        private void OnLocalClientAuthenticated(Connection localClientConnection)
         {
             if (localClientConnection.Transport == this && !CoreManager.TransportManager.IsServerStarted)
                 RecordSteamId(localClientConnection.Id, SteamSocketsInterface.GetSteamId(isGameServer: false));
@@ -687,7 +706,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="connectionStateChange">The state change that was raised.</param>
         /// <remarks>A host whose client half drops keeps its server's records.</remarks>
-        private void TransportManager_OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
+        private void OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
         {
             if (connectionStateChange.IsRemoteStateChange || connectionStateChange.Connection.LocalState is not LocalConnectionState.Disconnected)
                 return;
@@ -709,7 +728,7 @@ namespace Nucleus.Integrations.Unity.Transports
             _steamIdsByConnectionId[connectionId] = steamId;
             _connectionIdsBySteamId[steamId] = connectionId;
 
-            InvokeSteamIdChanged(connectionId, steamId);
+            RaiseSteamIdChanged(connectionId, steamId);
         }
 
         /// <summary>
@@ -726,7 +745,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (_connectionIdsBySteamId.TryGetValue(steamId, out uint recordedConnectionId) && recordedConnectionId == connectionId)
                 _connectionIdsBySteamId.Remove(steamId);
 
-            InvokeSteamIdChanged(connectionId, UnsetSteamId);
+            RaiseSteamIdChanged(connectionId, UnsetSteamId);
 
             return true;
         }
@@ -746,7 +765,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="connectionId">The client's <see cref="Connection.Id"/>.</param>
         /// <param name="steamId">The client's Steam ID, or <see cref="UnsetSteamId"/> when it left.</param>
-        private void InvokeSteamIdChanged(uint connectionId, ulong steamId)
+        private void RaiseSteamIdChanged(uint connectionId, ulong steamId)
         {
             try
             {

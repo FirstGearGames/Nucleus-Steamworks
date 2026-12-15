@@ -485,7 +485,7 @@ namespace Nucleus.Integrations.Unity.Tests
 
             Assert.AreEqual(Constants.k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Disable, GetIceSetting(isGameServer: true, ESteamNetworkingConfigScope.k_ESteamNetworkingConfig_ListenSocket, listenSocket.m_HSteamListenSocket), $"The game server's listen socket lets Steam share ICE candidates by [{addressing}].");
             Assert.AreEqual(Constants.k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Disable, GetIceSetting(isGameServer: false, ESteamNetworkingConfigScope.k_ESteamNetworkingConfig_Connection, clientSteamConnection.m_HSteamNetConnection), $"The client's link lets Steam share ICE candidates by [{addressing}].");
-            Assert.IsTrue(new SteamSockets().IsRelayOnlyEnabled, "A transport set up from code allows direct connections by default.");
+            Assert.IsTrue(new SteamSockets().RelayOnlyEnabled, "A transport set up from code allows direct connections by default.");
         }
 
         /// <summary>

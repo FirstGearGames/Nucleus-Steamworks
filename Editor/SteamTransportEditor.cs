@@ -60,7 +60,7 @@ namespace Nucleus.Integrations.Unity.Editor
         /// <summary>
         /// Whether this peer only reaches others through Valve's relay network.
         /// </summary>
-        private SerializedProperty _isRelayOnlyEnabledSerializedProperty;
+        private SerializedProperty _relayOnlyEnabledSerializedProperty;
         /// <summary>
         /// The port the server listens on while addressing by IP.
         /// </summary>
@@ -189,7 +189,7 @@ namespace Nucleus.Integrations.Unity.Editor
         /// <summary>
         /// What every addressing needs from the game, said once under the addressing's own help.
         /// </summary>
-        private const string SteamOwnershipText = "Steam must already be initialised, and its callbacks run every frame, by something else in the game, such as Heathen's Foundation for Steamworks or a SteamManager.";
+        private const string SteamRequirementText = "Steam must already be initialised, and its callbacks run every frame, by something else in the game, such as Heathen's Foundation for Steamworks or a SteamManager.";
 
         /// <inheritdoc/>
         public override void OnInspectorGUI()
@@ -206,8 +206,9 @@ namespace Nucleus.Integrations.Unity.Editor
             bool isIpAddressShown = isMixed || _addressingSerializedProperty.enumValueIndex == (int)SteamAddressing.IpAddress;
             bool isFakeIpShown = isMixed || _addressingSerializedProperty.enumValueIndex == (int)SteamAddressing.FakeIp;
 
-            EditorGUILayout.HelpBox($"{GetAddressingText(isSteamIdShown, isIpAddressShown, isFakeIpShown)}\n\n{SteamOwnershipText}", MessageType.Info);
+            EditorGUILayout.HelpBox($"{GetAddressingText(isSteamIdShown, isIpAddressShown, isFakeIpShown)}\n\n{SteamRequirementText}", MessageType.Info);
 
+            EditorGUILayout.LabelField("Connection", EditorStyles.boldLabel);
             EditorGUILayout.PropertyField(_addressingSerializedProperty);
 
             using (new EditorGUI.IndentLevelScope())
@@ -222,7 +223,7 @@ namespace Nucleus.Integrations.Unity.Editor
                 }
 
                 if (isSteamIdShown || isFakeIpShown)
-                    EditorGUILayout.PropertyField(_isRelayOnlyEnabledSerializedProperty);
+                    EditorGUILayout.PropertyField(_relayOnlyEnabledSerializedProperty);
 
                 if (isIpAddressShown)
                 {
@@ -231,13 +232,14 @@ namespace Nucleus.Integrations.Unity.Editor
                 }
             }
 
+            EditorGUILayout.PropertyField(_maximumTransmissionUnitSerializedProperty);
+            EditorGUILayout.PropertyField(_sendRateKilobytesPerSecondSerializedProperty);
+
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Server", EditorStyles.boldLabel);
             EditorGUILayout.PropertyField(_isGameServerSerializedProperty);
             EditorGUILayout.PropertyField(_maximumConnectionsSerializedProperty);
             EditorGUILayout.PropertyField(_maximumConnectionsPerSteamIdSerializedProperty);
-            EditorGUILayout.PropertyField(_maximumTransmissionUnitSerializedProperty);
-            EditorGUILayout.PropertyField(_sendRateKilobytesPerSecondSerializedProperty);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Players", EditorStyles.boldLabel);
@@ -263,7 +265,7 @@ namespace Nucleus.Integrations.Unity.Editor
             _remoteSteamIdSerializedProperty = serializedObject.FindProperty("_remoteSteamId");
             _remoteAddressSerializedProperty = serializedObject.FindProperty("_remoteAddress");
             _expectedServerSteamIdSerializedProperty = serializedObject.FindProperty("_expectedServerSteamId");
-            _isRelayOnlyEnabledSerializedProperty = serializedObject.FindProperty("_isRelayOnlyEnabled");
+            _relayOnlyEnabledSerializedProperty = serializedObject.FindProperty("_relayOnlyEnabled");
             _portSerializedProperty = serializedObject.FindProperty("_port");
             _bindAddressSerializedProperty = serializedObject.FindProperty("_bindAddress");
             _isGameServerSerializedProperty = serializedObject.FindProperty("_isGameServer");
@@ -506,17 +508,17 @@ namespace Nucleus.Integrations.Unity.Editor
             switch (steamSockets.Addressing)
             {
                 case SteamAddressing.IpAddress:
-                    label = "Server port";
+                    label = "Server Port";
                     copyText = steamSockets.Configuration.ServerPort.ToString();
 
                     break;
                 case SteamAddressing.FakeIp:
-                    label = "Server fake IP";
+                    label = "Server Fake Address";
                     copyText = steamSockets.HostedFakeAddress;
 
                     break;
                 default:
-                    label = "Server Steam ID";
+                    label = "Server Steam Id";
                     copyText = steamSockets.HostedSteamId.ToString();
 
                     break;

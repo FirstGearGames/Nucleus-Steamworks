@@ -276,10 +276,10 @@ namespace Nucleus.Integrations.Unity.Tests
             clientTransportManagerCore.TryGetServerConnection(out Connection serverConnection);
 
             Assert.IsNotNull(remoteClientConnection, "The server holds no remote client.");
-            Assert.IsTrue(serverTransport.TryGetLinkStatus(remoteClientConnection, out SteamLinkStatus _), "The server read no link status for its remote client.");
-            Assert.IsTrue(clientTransport.TryGetLinkStatus(clientConnection, out SteamLinkStatus _), "The client read no link status through its own Connection.");
-            Assert.IsTrue(clientTransport.TryGetLinkStatus(serverConnection, out SteamLinkStatus _), "The client read no link status through its server Connection.");
-            Assert.IsFalse(serverTransport.TryGetLinkStatus(hostClientConnection, out SteamLinkStatus _), "The host's own client, paired in process, read a Steam link status.");
+            Assert.IsTrue(serverTransport.TryGetSteamConnectionStatus(remoteClientConnection, out SteamConnectionStatus _), "The server read no link status for its remote client.");
+            Assert.IsTrue(clientTransport.TryGetSteamConnectionStatus(clientConnection, out SteamConnectionStatus _), "The client read no link status through its own Connection.");
+            Assert.IsTrue(clientTransport.TryGetSteamConnectionStatus(serverConnection, out SteamConnectionStatus _), "The client read no link status through its server Connection.");
+            Assert.IsFalse(serverTransport.TryGetSteamConnectionStatus(hostClientConnection, out SteamConnectionStatus _), "The host's own client, paired in process, read a Steam link status.");
         }
 
         /// <summary>
@@ -334,8 +334,8 @@ namespace Nucleus.Integrations.Unity.Tests
 
             clientCoreManager.CoreManager.MessageManager.RegisterMessageHandler<SteamProbeMessage>(OnClientReceivedProbe);
 
-            serverTransport.TryGetLinkStatus(remoteClientConnection, out SteamLinkStatus baselineLinkStatus);
-            int baselinePingMilliseconds = baselineLinkStatus.PingMilliseconds;
+            serverTransport.TryGetSteamConnectionStatus(remoteClientConnection, out SteamConnectionStatus baselineSteamConnectionStatus);
+            int baselinePingMilliseconds = baselineSteamConnectionStatus.PingMilliseconds;
             int raisedPingMilliseconds = baselinePingMilliseconds + (int)LatencyMilliseconds * 3 / 2;
 
             serverTransport.SetNetworkConditions(new NetworkConditions { LatencyMilliseconds = LatencyMilliseconds });
@@ -344,8 +344,8 @@ namespace Nucleus.Integrations.Unity.Tests
             {
                 // Steam measures ping from its own keepalives and acknowledgements, so traffic keeps the measurement fresh.
                 yield return WaitUntil(() => IsPingAtLeast(serverTransport, remoteClientConnection, raisedPingMilliseconds));
-                serverTransport.TryGetLinkStatus(remoteClientConnection, out SteamLinkStatus raisedLinkStatus);
-                Assert.GreaterOrEqual(raisedLinkStatus.PingMilliseconds, raisedPingMilliseconds, $"Steam's ping rose from [{baselinePingMilliseconds}] ms only to [{raisedLinkStatus.PingMilliseconds}] ms under [{LatencyMilliseconds}] ms of simulated latency.");
+                serverTransport.TryGetSteamConnectionStatus(remoteClientConnection, out SteamConnectionStatus raisedSteamConnectionStatus);
+                Assert.GreaterOrEqual(raisedSteamConnectionStatus.PingMilliseconds, raisedPingMilliseconds, $"Steam's ping rose from [{baselinePingMilliseconds}] ms only to [{raisedSteamConnectionStatus.PingMilliseconds}] ms under [{LatencyMilliseconds}] ms of simulated latency.");
                 Assert.AreEqual(LatencyMilliseconds, serverTransport.GetNetworkConditions()?.LatencyMilliseconds, "The transport did not keep the conditions it was given.");
             }
             finally
@@ -354,8 +354,8 @@ namespace Nucleus.Integrations.Unity.Tests
             }
 
             yield return WaitUntil(() => !IsPingAtLeast(serverTransport, remoteClientConnection, raisedPingMilliseconds));
-            serverTransport.TryGetLinkStatus(remoteClientConnection, out SteamLinkStatus clearedLinkStatus);
-            Assert.Less(clearedLinkStatus.PingMilliseconds, raisedPingMilliseconds, "Steam's ping stayed raised after the conditions were cleared.");
+            serverTransport.TryGetSteamConnectionStatus(remoteClientConnection, out SteamConnectionStatus clearedSteamConnectionStatus);
+            Assert.Less(clearedSteamConnectionStatus.PingMilliseconds, raisedPingMilliseconds, "Steam's ping stayed raised after the conditions were cleared.");
 
             clientCoreManager.CoreManager.MessageManager.UnregisterMessageHandler<SteamProbeMessage>(OnClientReceivedProbe);
         }
@@ -1012,7 +1012,7 @@ namespace Nucleus.Integrations.Unity.Tests
         {
             connection.SendMessage(Channel.Reliable, new SteamProbeMessage { Value = 1 });
 
-            return serverTransport.TryGetLinkStatus(connection, out SteamLinkStatus linkStatus) && linkStatus.PingMilliseconds >= pingMilliseconds;
+            return serverTransport.TryGetSteamConnectionStatus(connection, out SteamConnectionStatus steamConnectionStatus) && steamConnectionStatus.PingMilliseconds >= pingMilliseconds;
         }
 
         /// <summary>

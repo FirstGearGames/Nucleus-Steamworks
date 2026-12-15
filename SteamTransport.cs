@@ -5,6 +5,7 @@
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.Serialization;
 using Nucleus.Integrations.Unity.Managers.Transports;
 using Nucleus.Managers.Core;
 using Nucleus.Transports;
@@ -171,7 +172,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// How peers find each other.
         /// </summary>
         [SerializeField]
-        [Tooltip("Steam ID connects through Valve's relay network with nothing to forward. IP Address listens on a port, as a dedicated server usually does. Fake IP hides a dedicated server's real address behind one Steam grants it.")]
+        [Tooltip("Steam Id connects through Valve's relay network with nothing to forward. IP Address listens on a port, as a dedicated server usually does. Fake IP hides a dedicated server's real address behind one Steam grants it.")]
         private SteamAddressing _addressing = SteamAddressing.SteamId;
         /// <summary>
         /// The Steam ID a client connects to.
@@ -238,7 +239,8 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         [SerializeField]
         [Tooltip("Carry Steam ID and fake IP links over Valve's relay only, so no player learns another's IP address. Off lets Steam connect players directly when their Steam settings allow it, which can lower ping for players near each other.")]
-        private bool _isRelayOnlyEnabled = true;
+        [FormerlySerializedAs("_isRelayOnlyEnabled")]
+        private bool _relayOnlyEnabled = true;
         /// <summary>
         /// Whether a client is admitted only once Steam has confirmed its auth session ticket.
         /// </summary>
@@ -301,7 +303,7 @@ namespace Nucleus.Integrations.Unity.Transports
             _steamSockets.TrySetBindAddress(_bindAddress);
             _steamSockets.Configuration.MaximumTransmissionUnit = _maximumTransmissionUnit;
             _steamSockets.SendRateKilobytesPerSecond = _sendRateKilobytesPerSecond;
-            _steamSockets.IsRelayOnlyEnabled = _isRelayOnlyEnabled;
+            _steamSockets.RelayOnlyEnabled = _relayOnlyEnabled;
             _steamSockets.ShareSteamIdsEnabled = _shareSteamIdsEnabled;
             _steamSockets.ConnectingClientValidator = _connectingClientValidator;
 

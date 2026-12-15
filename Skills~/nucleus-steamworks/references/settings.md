@@ -8,7 +8,7 @@ Values are copied into the engine `SteamSockets` each time the `UnityTransportMa
 |---|---|---|---|
 | Addressing (`_addressing`) | `Addressing` | `SteamAddressing.SteamId` | `SteamId` reaches the server by Steam ID through Valve's relay. `IpAddress` listens on a port and connects to an address. `FakeIp` connects to an address Steam grants the server, over Valve's relay. Read when the server starts and when the client connects. |
 | Remote Steam Id (`_remoteSteamId`) | `RemoteSteamId` | `0` | The Steam ID a client connects to under Steam ID. 0, or this peer's own ID, joins its own server. Read when the client connects. Shown for Steam ID. |
-| Is Relay Only Enabled (`_isRelayOnlyEnabled`) | `IsRelayOnlyEnabled` | `true` | Carries Steam ID and fake IP links over Valve's relay only, so no player learns another's IP address: Steam shares no ICE candidates (`k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable` is disabled on the listen socket and the client's link). Off lets Steam connect two players directly when their Steam settings allow it, which can lower ping. Unused under IP Address. Shown for Steam ID and Fake IP. |
+| Relay Only Enabled (`_relayOnlyEnabled`) | `RelayOnlyEnabled` | `true` | Carries Steam ID and fake IP links over Valve's relay only, so no player learns another's IP address: Steam shares no ICE candidates (`k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable` is disabled on the listen socket and the client's link). Off lets Steam connect two players directly when their Steam settings allow it, which can lower ping. Unused under IP Address. Shown for Steam ID and Fake IP. |
 | Remote Address (`_remoteAddress`) | `RemoteAddress` | empty | The address a client connects to under IP Address or Fake IP, with an optional port, such as `203.0.113.7:7777`. Empty, `localhost` or a loopback address joins its own server. Host names are not looked up. Read when the client connects. |
 | Expected Server Steam Id (`_expectedServerSteamId`) | `ExpectedServerSteamId` | `0` | The Steam ID the server a client reaches under IP Address or Fake IP must have, such as the one a server list shows beside the address. Once the link connects, a server Steam authenticated as any other account, or could not authenticate, is refused: the client closes the link and logs both IDs. 0 accepts whichever server answers. Unused under Steam ID, where `RemoteSteamId` already names the server. Leave it at 0 when hosts migrate, since the client rejoins whoever takes over. Read when the client connects. Shown for IP Address and Fake IP. |
 | Port (`_port`) | `Configuration.ServerPort` | `7777` | The port the server listens on under IP Address, and the port a client uses when its address names none. Shown for IP Address. |
@@ -42,7 +42,7 @@ Methods and events:
 - `TryGetLicenseOwnerSteamId(uint connectionId, out ulong licenseOwnerSteamId)` and `TryGetLicenseOwnerSteamId(Connection connection, out ulong licenseOwnerSteamId)` read the account that owns the game license a client plays on: its own Steam ID, or under Family Sharing the lender's. True on a server running ticket authentication, for each client Steam approved a ticket for, from `ServerManager.ClientAuthenticated` on; the host's own client has none.
 - `SteamIdChanged`, `(uint connectionId, ulong steamId)`, is raised on the main thread when this peer learns a client's Steam ID, or with `UnsetSteamId` when the client leaves. It is not raised for the IDs dropped when a session ends.
 - `SendFailed`, `(NetworkRole networkRole, Connection connection, Channel channel, EResult result)`, is raised on the main thread when Steam refuses a packet. The packet is dropped whatever a handler does. `k_EResultLimitExceeded` means Steam's queue for that connection is full; `k_EResultNoConnection` and `k_EResultInvalidState` mean the connection has closed or is not open yet.
-- `TryGetLinkStatus(Connection connection, out SteamLinkStatus linkStatus)` reads Steam's live status of a link. `SteamLinkStatus` holds `PingMilliseconds`, `LocalQuality`, `RemoteQuality`, `OutBytesPerSecond`, `InBytesPerSecond`, `SendRateBytesPerSecond`, `PendingReliableBytes`, `PendingUnreliableBytes` and `SentUnacknowledgedReliableBytes`. False for a host's own client.
+- `TryGetSteamConnectionStatus(Connection connection, out SteamConnectionStatus steamConnectionStatus)` reads Steam's live status of a link. `SteamConnectionStatus` holds `PingMilliseconds`, `LocalQuality`, `RemoteQuality`, `OutBytesPerSecond`, `InBytesPerSecond`, `SendRateBytesPerSecond`, `PendingReliableBytes`, `PendingUnreliableBytes` and `SentUnacknowledgedReliableBytes`. False for a host's own client.
 - `SetNetworkConditions(NetworkConditions?)` has Steam simulate the conditions on its sends, and can change mid-session. Latency set on two peers adds to the round trip twice. Jitter averages half of `JitterMilliseconds` and never exceeds it, a reordered packet is held back 100 ms, and `Seed` is ignored. Steam keeps the conditions for the whole process; a transport that set any clears them when it shuts down.
 
 ## SteamHostMigration component (Nucleus Pro)
@@ -55,14 +55,14 @@ Methods and events:
 
 Script members: `HostedAddress`, plus those of `NetworkHostMigration`: `Migration`, `SessionId`, `DirectoryAddress`, `DirectoryPort`, `TryStartHostingAsync()`, `TryJoinAsync(ulong sessionId)` and `TrySurrenderHosting()`.
 
-## SteamLinkProbe component (`Diagnostics`)
+## SteamConnectionProbe component (`Diagnostics`)
 
 | Inspector field (serialized field) | Default | Meaning |
 |---|---|---|
-| Role (`_role`) | `SteamLinkProbeRole.Host` | `Host` starts a server with its own client and echoes each probe. `Client` connects to the host's Steam ID and sends the probes. |
+| Role (`_role`) | `SteamConnectionProbeRole.Host` | `Host` starts a server with its own client and echoes each probe. `Client` connects to the host's Steam ID and sends the probes. |
 | Host Steam Id (`_hostSteamId`) | `0` | Client only: the host's Steam ID, as the host logs it when it starts. |
 | Interval Seconds (`_intervalSeconds`) | `1` | Seconds between probes and between log lines. |
-| Is Steam Started Here (`_isSteamStartedHere`) | `true` | Starts Steam and runs its callbacks here. Turn it off when something else in the game already does. |
+| Start Steam Enabled (`_startSteamEnabled`) | `true` | Starts Steam and runs its callbacks here. Turn it off when something else in the game already does. |
 
 ## Launch arguments
 

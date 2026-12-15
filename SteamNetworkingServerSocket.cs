@@ -117,7 +117,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Why a client was refused for its Steam account already holding as many connections as the server allows one, as its own close
         /// log reads.
         /// </summary>
-        private const string SteamIdCapReason = "This Steam account already holds as many connections as the server allows.";
+        private const string MaximumConnectionsPerSteamIdReason = "This Steam account already holds as many connections as the server allows.";
         /// <summary>
         /// Why a client was refused for a Steam ID Steam could not authenticate while connections are capped per account, as its own close
         /// log reads.
@@ -238,11 +238,11 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <inheritdoc/>
-        protected override Task<ConnectionStateChangeResult> DisconnectRemoteClientAsync(Connection connection) => DisconnectRemoteClientCoreAsync(connection, isLingerEnabled: false);
+        protected override Task<ConnectionStateChangeResult> DisconnectRemoteClientAsync(Connection connection) => DisconnectRemoteClientCoreAsync(connection, isAfterDelivery: false);
 
         /// <inheritdoc/>
         /// <remarks>Steam keeps sending the reliable data already queued, a kick's reason among it, before it closes the connection.</remarks>
-        protected override Task<ConnectionStateChangeResult> DisconnectRemoteClientAfterDeliveryAsync(Connection connection) => DisconnectRemoteClientCoreAsync(connection, isLingerEnabled: true);
+        protected override Task<ConnectionStateChangeResult> DisconnectRemoteClientAfterDeliveryAsync(Connection connection) => DisconnectRemoteClientCoreAsync(connection, isAfterDelivery: true);
 
         /// <inheritdoc/>
         protected override void SendPacket(OutgoingPacket outgoingPacket)
@@ -274,7 +274,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             Nucleus.Managers.Transports.TransportManager.NotifyPacketFailed(outgoingPacket);
 
-            ((SteamSockets)Transport).NotifySendFailed(NetworkRole.Server, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
+            ((SteamSockets)Transport).RaiseSendFailed(NetworkRole.Server, outgoingPacket.Receiver, outgoingPacket.Channel, sendResult);
         }
 
         /// <inheritdoc/>
@@ -347,7 +347,7 @@ namespace Nucleus.Integrations.Unity.Transports
             if (_pairedClientConnection is not null || State is not LocalConnectionState.Connected || Transport is not SteamSockets { ClientSocket: { Connection: { } pairedClientConnection } })
                 return false;
 
-            if (IsConnectionCapReached() || !_socketIdPool.EnsureRent(out uint socketId))
+            if (HasReachedMaximumConnections() || !_socketIdPool.EnsureRent(out uint socketId))
             {
                 Logger<SteamNetworkingServerSocket>.LogWarning("This transport's own client cannot be paired with its server: the server is full or has no id to give it.");
 
@@ -464,14 +464,14 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Reads Steam's live status of the link to a remote client.
         /// </summary>
         /// <param name="connection">The client.</param>
-        /// <param name="linkStatus">The status, when there is a Steam link to read.</param>
+        /// <param name="steamConnectionStatus">The status, when there is a Steam link to read.</param>
         /// <returns>True when the client is held over a Steam link; the paired own client has none.</returns>
-        internal bool TryGetLinkStatus(Connection connection, out SteamLinkStatus linkStatus)
+        internal bool TryGetSteamConnectionStatus(Connection connection, out SteamConnectionStatus steamConnectionStatus)
         {
             if (connection is not null && _steamConnectionsByConnection.TryGetValue(connection, out HSteamNetConnection steamConnection))
-                return SteamSocketsInterface.TryGetLinkStatus(IsGameServer, steamConnection, out linkStatus);
+                return SteamSocketsInterface.TryGetSteamConnectionStatus(IsGameServer, steamConnection, out steamConnectionStatus);
 
-            linkStatus = default;
+            steamConnectionStatus = default;
 
             return false;
         }
@@ -487,16 +487,16 @@ namespace Nucleus.Integrations.Unity.Transports
             ulong remoteSteamId = connectionInfo.m_identityRemote.GetSteamID64();
 
             // Judged again here, as two links from one account can both pass the check made while they were connecting.
-            if (IsRefusedBySteamIdCap(in connectionInfo, out string steamIdCapReason))
+            if (IsRefusedByMaximumConnectionsPerSteamId(in connectionInfo, out string refusalReason))
             {
-                Logger<SteamNetworkingServerSocket>.LogWarning($"Steam client [{remoteSteamId}] was refused: [{steamIdCapReason}].");
+                Logger<SteamNetworkingServerSocket>.LogWarning($"Steam client [{remoteSteamId}] was refused: [{refusalReason}].");
 
-                SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, steamIdCapReason, isLingerEnabled: false);
+                SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, refusalReason, isLingerEnabled: false);
 
                 return false;
             }
 
-            if (IsConnectionCapReached() || !_socketIdPool.EnsureRent(out uint socketId))
+            if (HasReachedMaximumConnections() || !_socketIdPool.EnsureRent(out uint socketId))
             {
                 Logger<SteamNetworkingServerSocket>.LogWarning($"Steam client [{remoteSteamId}] was refused: the server is full or has no id to give it.");
 
@@ -523,7 +523,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// Returns whether the server already holds as many clients as it allows.
         /// </summary>
-        private bool IsConnectionCapReached()
+        private bool HasReachedMaximumConnections()
         {
             uint maximumConnections = Transport.ServerConfiguration.MaximumConnections;
 
@@ -545,7 +545,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// A Steam ID Steam could not authenticate cannot be counted, so while a cap is set such a client is refused rather than let past it.
         /// Either way the newcomer is the one refused: nobody already connected is closed to make room.
         /// </remarks>
-        private bool IsRefusedBySteamIdCap(in SteamNetConnectionInfo_t connectionInfo, out string refusalReason)
+        private bool IsRefusedByMaximumConnectionsPerSteamId(in SteamNetConnectionInfo_t connectionInfo, out string refusalReason)
         {
             refusalReason = null;
 
@@ -556,8 +556,8 @@ namespace Nucleus.Integrations.Unity.Transports
 
             if (steamId == SteamSockets.UnsetSteamId || (connectionInfo.m_nFlags & Constants.k_nSteamNetworkConnectionInfoFlags_Unauthenticated) != 0)
                 refusalReason = UnauthenticatedSteamIdReason;
-            else if (IsSteamIdCapReached(steamId))
-                refusalReason = SteamIdCapReason;
+            else if (HasReachedMaximumConnectionsPerSteamId(steamId))
+                refusalReason = MaximumConnectionsPerSteamIdReason;
 
             return refusalReason is not null;
         }
@@ -572,7 +572,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Counts the clients registered over Steam, each addressed by the Steam ID it was admitted as. The host's own client, paired in
         /// process, holds no Steam connection and is not among them. Walked only as a client connects, never per packet.
         /// </remarks>
-        private bool IsSteamIdCapReached(ulong steamId)
+        private bool HasReachedMaximumConnectionsPerSteamId(ulong steamId)
         {
             uint maximumConnectionsPerSteamId = ((SteamSockets)Transport).MaximumConnectionsPerSteamId;
 
@@ -594,9 +594,9 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Closes one client's connection and queues its departure.
         /// </summary>
         /// <param name="connection">The client to drop.</param>
-        /// <param name="isLingerEnabled">True to deliver the reliable data already queued before closing.</param>
+        /// <param name="isAfterDelivery">True to deliver the reliable data already queued before closing.</param>
         /// <returns>The result of the request.</returns>
-        private Task<ConnectionStateChangeResult> DisconnectRemoteClientCoreAsync(Connection connection, bool isLingerEnabled)
+        private Task<ConnectionStateChangeResult> DisconnectRemoteClientCoreAsync(Connection connection, bool isAfterDelivery)
         {
             if (State is not LocalConnectionState.Connected)
                 return GetResultTask(ConnectionStateChangeResult.InvalidSocketState);
@@ -616,7 +616,7 @@ namespace Nucleus.Integrations.Unity.Transports
             ForgetAndQueueDeparture(steamConnection, connection);
 
             if (!SteamSocketsInterface.IsShutDown(IsGameServer))
-                SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, DisconnectedReason, isLingerEnabled);
+                SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, DisconnectedReason, isAfterDelivery);
 
             return GetResultTask(ConnectionStateChangeResult.Success);
         }
@@ -675,7 +675,7 @@ namespace Nucleus.Integrations.Unity.Transports
                     if (statusChanged.m_info.m_hListenSocket != _listenSocket)
                         return;
 
-                    if (IsConnectionCapReached())
+                    if (HasReachedMaximumConnections())
                     {
                         SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, FullReason, isLingerEnabled: false);
 
@@ -683,9 +683,9 @@ namespace Nucleus.Integrations.Unity.Transports
                     }
 
                     // Counted now so a newcomer past its account's cap costs no handshake; whether Steam authenticated it is judged once it has connected.
-                    if (IsSteamIdCapReached(statusChanged.m_info.m_identityRemote.GetSteamID64()))
+                    if (HasReachedMaximumConnectionsPerSteamId(statusChanged.m_info.m_identityRemote.GetSteamID64()))
                     {
-                        SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, SteamIdCapReason, isLingerEnabled: false);
+                        SteamSocketsInterface.CloseConnection(IsGameServer, steamConnection, MaximumConnectionsPerSteamIdReason, isLingerEnabled: false);
 
                         return;
                     }

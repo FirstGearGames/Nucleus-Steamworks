@@ -1,9 +1,9 @@
 namespace Nucleus.Integrations.Unity.Transports
 {
     /// <summary>
-    /// Which side of a Steam link a <see cref="SteamLinkProbe"/> plays.
+    /// Which side of a Steam link a <see cref="SteamConnectionProbe"/> plays.
     /// </summary>
-    public enum SteamLinkProbeRole : byte
+    public enum SteamConnectionProbeRole : byte
     {
         /// <summary>
         /// Starts a server with its own client, counts the probes that arrive and echoes each back.

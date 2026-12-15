@@ -7,7 +7,7 @@ namespace Nucleus.Integrations.Unity.Transports
     /// The reliable remote call a <see cref="SteamScenarioProbe"/> client makes to the server on the player object it controls.
     /// </summary>
     [NetworkType]
-    public struct SteamScenarioPingRpc : IRpc
+    public struct SteamScenarioProbeRpc : IRpc
     {
         /// <summary>
         /// The call's number, counting every call the client has made.
