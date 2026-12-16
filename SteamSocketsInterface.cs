@@ -63,7 +63,7 @@ namespace Nucleus.Integrations.Unity.Transports
         private const int ReorderDelayMilliseconds = 100;
 
         /// <summary>
-        /// Returns whether the chosen interface is unavailable, never initialised or already shut down.
+        /// Returns whether the chosen interface is unavailable, never initialized or already shut down.
         /// </summary>
         /// <param name="isGameServer">True for the game server interface.</param>
         /// <returns>True when no call may be made on it, as Steamworks.NET throws on every one.</returns>

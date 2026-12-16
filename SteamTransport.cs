@@ -24,7 +24,7 @@ namespace Nucleus.Integrations.Unity.Transports
     /// <remarks>
     /// The component always compiles, so a scene keeps it while Steamworks.NET is missing and its inspector can offer to install it. The
     /// transport itself compiles only when Steamworks.NET is installed as a package, which defines <c>NUCLEUS_STEAMWORKS</c>; add that
-    /// symbol yourself if Steamworks.NET came in another way. Steam must already be initialised, and its callbacks run every frame, by
+    /// symbol yourself if Steamworks.NET came in another way. Steam must already be initialized, and its callbacks run every frame, by
     /// something else in the game, such as Heathen's Foundation for Steamworks or a <c>SteamManager</c>. By Steam ID there is no port and
     /// no address: a host starts its server and hands its Steam ID to the players joining it. Either way, a host's own client needs
     /// nothing at all.

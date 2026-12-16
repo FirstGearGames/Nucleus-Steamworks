@@ -18,8 +18,8 @@ namespace Nucleus.Integrations.Unity.Transports
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Steam has to be initialised, and its callbacks run every frame, by whatever already does that in the game: Heathen's Foundation for
-    /// Steamworks, a <c>SteamManager</c>, or the game's own code calling <c>SteamAPI.RunCallbacks</c>. This transport never initialises
+    /// Steam has to be initialized, and its callbacks run every frame, by whatever already does that in the game: Heathen's Foundation for
+    /// Steamworks, a <c>SteamManager</c>, or the game's own code calling <c>SteamAPI.RunCallbacks</c>. This transport never initializes
     /// Steam itself, because a process holds one Steam session and the game owns it.
     /// </para>
     /// <para>

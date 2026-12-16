@@ -10,7 +10,7 @@ The general connection model (starting and stopping peers, `Connection`, authent
 ## Setup
 
 1. Install Steamworks.NET as a package (`com.rlabrecque.steamworks.net`). That defines `NUCLEUS_STEAMWORKS`, which is what makes the transport compile. Until then only the **Steam Transport** component compiles, and its inspector has an **Install Steamworks.NET** button, which needs Git. If Steamworks.NET came in another way, add `NUCLEUS_STEAMWORKS` to the Scripting Define Symbols yourself.
-2. Initialise Steam in the game and run its callbacks every frame, through a `SteamManager`, Heathen's Foundation for Steamworks, or your own call to `SteamAPI.RunCallbacks`. The transport never initialises Steam itself, because a process holds one Steam session and the game owns it. Shut Steam down only after the transport stops.
+2. Initialize Steam in the game and run its callbacks every frame, through a `SteamManager`, Heathen's Foundation for Steamworks, or your own call to `SteamAPI.RunCallbacks`. The transport never initializes Steam itself, because a process holds one Steam session and the game owns it. Shut Steam down only after the transport stops.
 3. Add a **Steam Transport** component to the GameObject holding the `UnityCoreManager`, and choose its **Addressing** (below).
 4. Start the server, client or host as usual. A host's own client is paired with its server inside the process and never touches Steam, so the host leaves **Remote Steam Id** at 0 and **Remote Address** empty.
 5. To test, run the Steam client signed in, with a `steam_appid.txt` holding an app ID (480, Spacewar) in the project folder.
@@ -91,7 +91,7 @@ Add a **Steam Host Migration** component beside the **Steam Transport**; having 
 ## Common errors
 
 - **Only the Steam Transport component compiles, and its inspector asks to install Steamworks.NET.** `NUCLEUS_STEAMWORKS` is not defined, or `DISABLESTEAMWORKS` is, or the build target is not Windows, macOS, Linux or Android.
-- **"Steam refused to open a listen socket" or "Steam refused to connect".** Steam is not initialised yet. Start it before the server or client.
+- **"Steam refused to open a listen socket" or "Steam refused to connect".** Steam is not initialized yet. Start it before the server or client.
 - **"Steam's network config did not arrive in time".** A client waits for Steam's network config before it dials, and `ConnectTimeoutMilliseconds` ran out first. Check that Steam is online, or allow longer.
 - **"Steam did not grant this server a fake IP address".** A game server must ask for one between `GameServer.Init` and logging on, as in step 2 above. Steam retries for a while before it gives up, so this can take minutes to appear.
 - **Sends refused with `k_EResultLimitExceeded`.** Steam's queue for that connection is full, usually because **Send Rate Kilobytes Per Second** is below what the game sends. `SteamSockets.SendFailed` reports each refused packet with Steam's reason.

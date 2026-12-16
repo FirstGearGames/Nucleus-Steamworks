@@ -189,7 +189,7 @@ namespace Nucleus.Integrations.Unity.Editor
         /// <summary>
         /// What every addressing needs from the game, said once under the addressing's own help.
         /// </summary>
-        private const string SteamRequirementText = "Steam must already be initialised, and its callbacks run every frame, by something else in the game, such as Heathen's Foundation for Steamworks or a SteamManager.";
+        private const string SteamRequirementText = "Steam must already be initialized, and its callbacks run every frame, by something else in the game, such as Heathen's Foundation for Steamworks or a SteamManager.";
 
         /// <inheritdoc/>
         public override void OnInspectorGUI()

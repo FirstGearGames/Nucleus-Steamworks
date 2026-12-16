@@ -146,7 +146,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             if (SteamSocketsInterface.IsShutDown(isGameServer: false))
             {
-                Logger<SteamNetworkingClientSocket>.LogError("Steam is not initialised, so the client cannot start. Make sure Steam is initialised before the client starts.");
+                Logger<SteamNetworkingClientSocket>.LogError("Steam is not initialized, so the client cannot start. Make sure Steam is initialized before the client starts.");
 
                 return AbandonConnect();
             }
@@ -222,7 +222,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             if (_steamConnection == HSteamNetConnection.Invalid)
             {
-                Logger<SteamNetworkingClientSocket>.LogError($"Steam refused to connect to [{remoteTarget}]. Make sure Steam is initialised before the client starts.");
+                Logger<SteamNetworkingClientSocket>.LogError($"Steam refused to connect to [{remoteTarget}]. Make sure Steam is initialized before the client starts.");
 
                 return AbandonConnect();
             }

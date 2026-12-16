@@ -199,7 +199,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             if (_listenSocket == HSteamListenSocket.Invalid)
             {
-                Logger<SteamNetworkingServerSocket>.LogError("Steam refused to open a listen socket. Make sure Steam is initialised before the server starts.");
+                Logger<SteamNetworkingServerSocket>.LogError("Steam refused to open a listen socket. Make sure Steam is initialized before the server starts.");
 
                 ReleaseSteam();
 

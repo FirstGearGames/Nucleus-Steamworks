@@ -134,7 +134,7 @@ namespace Nucleus.Integrations.Unity.Transports
             coreManager.MessageManager.RegisterMessageHandler<SteamAuthRevokedNotice>(OnRevokedNoticeReceived);
             coreManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(this);
 
-            // Registering touches no native code, so it works before the game has initialised Steam.
+            // Registering touches no native code, so it works before the game has initialized Steam.
             _clientTicketResponseCallback = Callback<ValidateAuthTicketResponse_t>.Create(OnTicketResponse);
             _gameServerTicketResponseCallback = Callback<ValidateAuthTicketResponse_t>.CreateGameServer(OnTicketResponse);
             _ownTicketReadyCallback = Callback<GetAuthSessionTicketResponse_t>.Create(OnOwnTicketReady);

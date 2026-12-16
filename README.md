@@ -6,7 +6,7 @@
 
 - Unity 6.5 or newer, with Nucleus already in the project. This assembly references `Nucleus.dll`, `CodeBoost.dll` and `Newfarm.Client.dll`, which Nucleus installs in `Assets/Nucleus`.
 - [Steamworks.NET](https://github.com/rlabrecque/Steamworks.NET) installed as a package (`com.rlabrecque.steamworks.net`). Installing it defines `NUCLEUS_STEAMWORKS`, which is what makes the transport compile. Until then only the **Steam Transport** component compiles, and its inspector has an **Install Steamworks.NET** button, which needs Git. If Steamworks.NET came into the project another way, add `NUCLEUS_STEAMWORKS` to the Scripting Define Symbols yourself.
-- Something in your game that initialises Steam and runs its callbacks every frame, such as Heathen's Foundation for Steamworks, a `SteamManager`, or your own call to `SteamAPI.RunCallbacks`. The transport never initialises Steam itself, because a process holds one Steam session and your game owns it.
+- Something in your game that initializes Steam and runs its callbacks every frame, such as Heathen's Foundation for Steamworks, a `SteamManager`, or your own call to `SteamAPI.RunCallbacks`. The transport never initializes Steam itself, because a process holds one Steam session and your game owns it.
 - A desktop platform: Windows, macOS or Linux, plus the Editor.
 
 ## Install
@@ -114,7 +114,7 @@ Host migration moved off the **Steam Transport** onto its own **Steam Host Migra
 ## Troubleshooting
 
 - **Nothing in this folder compiles, and there are no errors.** Steamworks.NET is not installed as a package, so `NUCLEUS_STEAMWORKS` is not defined. Install it, or add the define. `DISABLESTEAMWORKS`, Steamworks.NET's own switch, compiles these out too.
-- **"Steam refused to open a listen socket" or "Steam refused to connect".** Steam is not initialised yet. Make sure whatever starts Steam runs before the server or client starts.
+- **"Steam refused to open a listen socket" or "Steam refused to connect".** Steam is not initialized yet. Make sure whatever starts Steam runs before the server or client starts.
 - **"Could not connect: Steam's network config did not arrive in time".** A client waits for Steam to fetch its network config before it dials, since a dial made before it arrives fails at once, and `ConnectTimeoutMilliseconds` ran out first. Check that Steam is online, or give it longer. With no `ConnectTimeoutMilliseconds` the wait lasts at most Steam's own connect timeout, 10 seconds, then the client dials anyway.
 - **A client connects by IP to nothing.** Check that the address is an IP address rather than a host name, and that the server's port is open to it.
 - **"Steam did not grant this server a fake IP address".** A game server must ask for one between `GameServer.Init` and logging on, as in **Dedicated servers** above. Steam retries for a while before it gives up, so this can take minutes to appear.
@@ -153,7 +153,7 @@ Quick Start and Voice Chat need the Input System package, and spawn networked pr
 
 ## Tests
 
-The play tests in `Tests` run over a real Steam connection. They need the Steam client running and signed in, and a `steam_appid.txt` holding an app id (480, Spacewar, for testing) in the project folder. They are skipped when Steam cannot be initialised. The dedicated server cases also log a game server on anonymously in the same process, and are skipped when it cannot. In a project that installs this as a package, list `com.firstgeargames.nucleus.steamworks` under `testables` in `Packages/manifest.json` so the Test Runner finds them.
+The play tests in `Tests` run over a real Steam connection. They need the Steam client running and signed in, and a `steam_appid.txt` holding an app id (480, Spacewar, for testing) in the project folder. They are skipped when Steam cannot be initialized. The dedicated server cases also log a game server on anonymously in the same process, and are skipped when it cannot. In a project that installs this as a package, list `com.firstgeargames.nucleus.steamworks` under `testables` in `Packages/manifest.json` so the Test Runner finds them.
 
 ## License
 
