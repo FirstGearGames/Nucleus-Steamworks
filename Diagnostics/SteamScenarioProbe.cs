@@ -20,7 +20,7 @@ namespace Nucleus.Integrations.Unity.Transports
     /// <c>Spawning/PlayerObjects</c>, set <see cref="SteamConnectionProbeRole.Host"/> or <see cref="SteamConnectionProbeRole.Client"/> with the host's
     /// Steam ID, and set the demo driver's own starting role to match. It adds a <see cref="SteamTransport"/> before the driver starts and
     /// starts Steam itself.
-    /// The calls are made with <see cref="RpcSendAccess.AnyClient"/>, which the host sets on every player object as it appears.
+    /// The calls are made with <see cref="RpcSendAccess.Observers"/>, which the host sets on every player object as it appears.
     /// A host whose logged position for a client never changes, or whose call count stays at zero, has reproduced the report; the
     /// client's own log says whether it is the controller and whether each call was accepted for sending.
     /// </remarks>
@@ -217,7 +217,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
                 if (_hookedSystems.Add(networkSystem))
                 {
-                    networkSystem.TrySetRpcAccess(RpcSendAccess.AnyClient);
+                    networkSystem.TrySetRpcAccess(RpcSendAccess.Observers);
                     networkSystem.RegisterRpcHandler<SteamScenarioProbeRpc>(OnCallReceived);
                 }
 
