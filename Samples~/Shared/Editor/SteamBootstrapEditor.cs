@@ -9,8 +9,8 @@ using UnityEngine;
 namespace Nucleus.Integrations.Unity.Steamworks.Samples.Editor
 {
     /// <summary>
-    /// Inspector presentation for <see cref="SteamBootstrap"/>: the App ID, or the game server option with its ports and login token, and
-    /// whether Steam is up and the local Steam ID while playing.
+    /// Inspector presentation for <see cref="SteamBootstrap"/>: the App ID, or the game server option with its ports, listing and login token,
+    /// and whether Steam is up and the local Steam ID while playing.
     /// </summary>
     [CustomEditor(typeof(SteamBootstrap))]
     public class SteamBootstrapEditor : UnityEditor.Editor
@@ -35,6 +35,18 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Editor
         /// The game server's query port.
         /// </summary>
         private SerializedProperty _gameServerQueryPortSerializedProperty;
+        /// <summary>
+        /// The folder name the game server reports.
+        /// </summary>
+        private SerializedProperty _gameServerModDirectorySerializedProperty;
+        /// <summary>
+        /// The game description the game server reports.
+        /// </summary>
+        private SerializedProperty _gameServerDescriptionSerializedProperty;
+        /// <summary>
+        /// The version the game server reports.
+        /// </summary>
+        private SerializedProperty _gameServerVersionSerializedProperty;
         /// <summary>
         /// The game server's login token.
         /// </summary>
@@ -61,6 +73,9 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Editor
                 {
                     EditorGUILayout.PropertyField(_gameServerPortSerializedProperty);
                     EditorGUILayout.PropertyField(_gameServerQueryPortSerializedProperty);
+                    EditorGUILayout.PropertyField(_gameServerModDirectorySerializedProperty);
+                    EditorGUILayout.PropertyField(_gameServerDescriptionSerializedProperty);
+                    EditorGUILayout.PropertyField(_gameServerVersionSerializedProperty);
                     EditorGUILayout.PropertyField(_gameServerLoginTokenSerializedProperty);
                 }
             }
@@ -86,6 +101,9 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Editor
             _appIdSerializedProperty = serializedObject.FindProperty("_appId");
             _gameServerPortSerializedProperty = serializedObject.FindProperty("_gameServerPort");
             _gameServerQueryPortSerializedProperty = serializedObject.FindProperty("_gameServerQueryPort");
+            _gameServerModDirectorySerializedProperty = serializedObject.FindProperty("_gameServerModDirectory");
+            _gameServerDescriptionSerializedProperty = serializedObject.FindProperty("_gameServerDescription");
+            _gameServerVersionSerializedProperty = serializedObject.FindProperty("_gameServerVersion");
             _gameServerLoginTokenSerializedProperty = serializedObject.FindProperty("_gameServerLoginToken");
         }
     }

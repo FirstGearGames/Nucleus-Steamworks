@@ -9,7 +9,7 @@ It also holds `PlayerNameTag`, which draws a player's Steam name over their obje
 - `SteamBootstrap` starts the player's Steam before any other sample component wakes, or adopts the Steam an earlier scene started.
 - When an App ID is set, a build started outside Steam quits and is relaunched through Steam (`RestartAppIfNecessary`).
 - It starts relay network access at once, so the first connection and the ping estimates do not wait for it.
-- With **Game Server** on, it starts a Steam game server instead, with a game port, a query port and an optional login token. Without a token the server logs on anonymously. The Dedicated Server sample uses this.
+- With **Game Server** on, it starts a Steam game server instead, with a game port, a query port, the mod directory, description and version Steam lists it by, and an optional login token. Without a token the server logs on anonymously. The Dedicated Server sample uses this.
 - When the scene's **Steam Transport** is addressed by **Fake IP**, the game server asks Steam for a fake address between `GameServer.Init` and logging on, which is the only moment Steam accepts the request.
 - It runs Steam's callbacks every frame. When the application quits, it stops the transports first and then shuts Steam down, so every link closes while Steam can still send the close.
 - `PlayerNameTag` shows who controls an object. The server writes the controller's Steam ID from the link Steam authenticated, so a client cannot claim another player's name. Each client turns the Steam ID into a name through its own Steam, and asks Steam to fetch the name with `RequestUserInformation` when it does not know it yet.
