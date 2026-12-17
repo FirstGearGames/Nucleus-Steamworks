@@ -91,7 +91,7 @@ If the server cannot open its session, `steamHostMigration.Migration.SessionOpen
 
 To hand hosting to someone else on purpose, the host calls `steamHostMigration.TrySurrenderHosting()`. It stays in the game as an ordinary player.
 
-`steamHostMigration.Migration` also raises `Promoted` when this player takes over, `Rejoined` when it follows the session to a new host, and `Abandoned` when the session could not be carried on. A player joining after a handover needs the new host's Steam ID, or can call `steamHostMigration.TryJoinAsync(sessionId)` with the `SessionId` read on any player already in it.
+`steamHostMigration.Migration` also raises `Promoted` when this player takes over, `Rejoined` when it follows the session to a new host, and `Abandoned` when this player gives up on a session it could not open, find or carry on, or that the directory refused. A player joining after a handover needs the new host's Steam ID, or can call `steamHostMigration.TryJoinAsync(sessionId)` with the `SessionId` read on any player already in it.
 
 When players connect by IP, the host advertises **Hosted Address** on the **Steam Host Migration**. Leave it empty to use the bind address, or this machine's own IPv4 address, which only reaches players on the same network. A host reached through a router sets it to its public address with a forwarded port. When players connect by fake IP, a player taking over asks Steam for a fake IP address of its own and advertises that, so **Hosted Address** is not used.
 
@@ -105,7 +105,7 @@ Host migration moved off the **Steam Transport** onto its own **Steam Host Migra
 - **A second game instance signed in to the same Steam account cannot join.** The server holds one connection per Steam account by default. To test several clients on one account, raise **Maximum Connections Per Steam Id** on the server, or set it to 0.
 - **A player whose game crashed cannot join again for a few seconds.** Their old link holds their place until Steam times it out, ten seconds with Steam's own timeout.
 - **A host's own client never appears in Steam.** It is paired with the server inside the process, so its traffic never leaves the machine.
-- **A client that cannot reach its server waits for Steam to give up.** That is Steam's own connect timeout, 10 seconds, unless `SteamSockets.ConnectTimeoutMilliseconds` sets a shorter one.
+- **A client that cannot reach its server waits for Steam to give up.** That is Steam's own connect timeout, 10 seconds, unless `SteamSockets.ConnectTimeoutMilliseconds` sets a shorter one. That property is this transport's connecting timeout: it never reads the `Configuration.ConnectingTimeoutSeconds` it inherits.
 - **The world stays put when the link drops** while host migration is on. That is deliberate: it is what the next host carries on from.
 - **Every dropped link logs a line saying why it closed.** It names Steam's reason, such as a timeout or a refusal, and the text the other side gave. That is information, not an error.
 - **A player with Ticket Authentication off is dropped by a server with it on** once the authentication timeout passes, 30 seconds by default, because it never sends a ticket. A player with it on joins a server with it off unchecked.

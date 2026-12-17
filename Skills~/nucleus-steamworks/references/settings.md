@@ -29,7 +29,7 @@ Members with no inspector field:
 
 | Member | Default | Meaning |
 |---|---|---|
-| `ConnectTimeoutMilliseconds` | `0` | The longest a client waits for Steam to open its link. 0 waits on Steam's own connect timeout, 10 seconds. No effect on a host's own client. |
+| `ConnectTimeoutMilliseconds` | `0` | The longest a client waits for Steam to open its link. 0 waits on Steam's own connect timeout, 10 seconds. No effect on a host's own client. The transport's connecting timeout: `Configuration.ConnectingTimeoutSeconds` is never read. |
 | `ConnectingClientValidator` | `null` | Asked for every client before the engine hears of it; false refuses it. Runs on the main thread inside Steam's callback pump. A handler that throws refuses the client. |
 | `HostedSteamId` | `UnsetSteamId` | Read only. The Steam ID this peer's running server is reached at under Steam ID. |
 | `HostedFakeAddress` | `null` | Read only. The fake IP address and port Steam granted this server under Fake IP. It stays with the process across server restarts. |

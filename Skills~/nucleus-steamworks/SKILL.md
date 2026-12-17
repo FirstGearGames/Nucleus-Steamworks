@@ -83,7 +83,7 @@ Add a **Steam Host Migration** component beside the **Steam Transport**; having 
 
 - **Connecting to your own Steam ID fails.** Steam does not route a player back to itself. Test by Steam ID with two Steam accounts on two machines, or by IP address with one account, each instance hosting on its own port.
 - **A host's own client never appears in Steam.** It is paired with the server inside the process.
-- **A client that cannot reach its server waits 10 seconds.** That is Steam's own connect timeout. `SteamSockets.ConnectTimeoutMilliseconds` sets a shorter one.
+- **A client that cannot reach its server waits 10 seconds.** That is Steam's own connect timeout. `SteamSockets.ConnectTimeoutMilliseconds` sets a shorter one; `Configuration.ConnectingTimeoutSeconds` is never read by this transport.
 - **Every dropped link logs a line saying why it closed**, with Steam's reason and the text the other side gave. That is information, not an error.
 - **The world stays put when the link drops while host migration is on.** It is what the next host carries on from.
 - **"Steam was shut down while the server was running" or "while the client was connected".** The game shut Steam down before stopping the transport. Stop the transport first so its links close cleanly.

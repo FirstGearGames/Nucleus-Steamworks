@@ -53,7 +53,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Asked on the main thread for each connecting client before it waits for a ticket, so a refused client costs no auth session, or
         /// <see langword="null"/> to send every client on to the ticket check. The host's own client skips it.
         /// </summary>
-        /// <remarks>A handler that throws refuses the client.</remarks>
+        /// <remarks>A handler that throws refuses the client. Asked after <see cref="SteamSockets.ConnectingClientValidator"/> has let the client on, once the engine has heard of it.</remarks>
         public ClientAdmissionFilterHandler ClientAdmissionFilter;
 
         /// <summary>

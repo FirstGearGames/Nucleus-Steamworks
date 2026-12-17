@@ -118,7 +118,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// A check every client asking to connect passes before the engine hears of it, or <see langword="null"/> to accept anyone while the
         /// server has room.
         /// </summary>
-        /// <remarks>Accepted at any time and applied to the transport this component configures.</remarks>
+        /// <remarks>Accepted at any time and applied to the transport this component configures. It runs before <see cref="ClientAdmissionFilter"/>, which is asked once the engine has heard of the client and can refuse it with a notice that tells the player why.</remarks>
         public SteamSockets.ConnectingClientValidatorHandler ConnectingClientValidator
         {
             get => _connectingClientValidator;
@@ -144,7 +144,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// Asked for each connecting client before it waits for a ticket, or <see langword="null"/> to send every client on to the ticket check.
         /// </summary>
-        /// <remarks>Used only while Ticket Authentication is on. Accepted at any time and applied to the authenticator this component makes.</remarks>
+        /// <remarks>Used only while Ticket Authentication is on. Accepted at any time and applied to the authenticator this component makes. Asked after <see cref="ConnectingClientValidator"/> has let the client on.</remarks>
         public SteamTicketAuthenticator.ClientAdmissionFilterHandler ClientAdmissionFilter
         {
             get => _clientAdmissionFilter;

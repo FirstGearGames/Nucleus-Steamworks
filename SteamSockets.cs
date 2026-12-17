@@ -151,7 +151,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// The longest a client waits for Steam to open its link before giving up, in milliseconds, or zero to wait on Steam's own
         /// timeout.
         /// </summary>
-        /// <remarks>Read when the client connects. Has no effect on a host's own client, which pairs inside the process at once.</remarks>
+        /// <remarks>Read when the client connects. Has no effect on a host's own client, which pairs inside the process at once. This is the transport's connecting timeout: it never reads the <see cref="Nucleus.Transports.Configuration.ConnectingTimeoutSeconds"/> it inherits.</remarks>
         public uint ConnectTimeoutMilliseconds { get; set; }
 
         /// <summary>
@@ -217,7 +217,9 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <remarks>
         /// Called on the main thread, from inside Steam's callback pump. A refused client is closed with a reason it logs. A handler that
-        /// throws refuses the client. The host's own client, paired in process, never asks.
+        /// throws refuses the client. The host's own client, paired in process, never asks. It runs before
+        /// <see cref="SteamTicketAuthenticator.ClientAdmissionFilter"/>, which is asked once the engine has heard of the client and can
+        /// refuse it with a notice that tells the player why.
         /// </remarks>
         public ConnectingClientValidatorHandler ConnectingClientValidator;
         /// <summary>
