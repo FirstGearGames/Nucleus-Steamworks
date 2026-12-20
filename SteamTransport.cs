@@ -106,7 +106,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// The transport this component configured, or <see langword="null"/> before it has.
         /// </summary>
-        /// <remarks>Reads Steam IDs, the server's fake IP address and link status once the transport is added.</remarks>
+        /// <remarks>Reads Steam IDs, the server's fake IP address and connection status once the transport is added.</remarks>
         public SteamSockets SteamSockets => _steamSockets;
         /// <summary>
         /// The former name of <see cref="SteamSockets"/>.

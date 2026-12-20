@@ -276,10 +276,10 @@ namespace Nucleus.Integrations.Unity.Tests
             clientTransportManagerCore.TryGetServerConnection(out Connection serverConnection);
 
             Assert.IsNotNull(remoteClientConnection, "The server holds no remote client.");
-            Assert.IsTrue(serverTransport.TryGetSteamConnectionStatus(remoteClientConnection, out SteamConnectionStatus _), "The server read no link status for its remote client.");
-            Assert.IsTrue(clientTransport.TryGetSteamConnectionStatus(clientConnection, out SteamConnectionStatus _), "The client read no link status through its own Connection.");
-            Assert.IsTrue(clientTransport.TryGetSteamConnectionStatus(serverConnection, out SteamConnectionStatus _), "The client read no link status through its server Connection.");
-            Assert.IsFalse(serverTransport.TryGetSteamConnectionStatus(hostClientConnection, out SteamConnectionStatus _), "The host's own client, paired in process, read a Steam link status.");
+            Assert.IsTrue(serverTransport.TryGetSteamConnectionStatus(remoteClientConnection, out SteamConnectionStatus _), "The server read no connection status for its remote client.");
+            Assert.IsTrue(clientTransport.TryGetSteamConnectionStatus(clientConnection, out SteamConnectionStatus _), "The client read no connection status through its own Connection.");
+            Assert.IsTrue(clientTransport.TryGetSteamConnectionStatus(serverConnection, out SteamConnectionStatus _), "The client read no connection status through its server Connection.");
+            Assert.IsFalse(serverTransport.TryGetSteamConnectionStatus(hostClientConnection, out SteamConnectionStatus _), "The host's own client, paired in process, read a Steam connection status.");
         }
 
         /// <summary>
