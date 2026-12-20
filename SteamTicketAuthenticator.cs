@@ -14,18 +14,18 @@ using Steamworks;
 namespace Nucleus.Integrations.Unity.Transports
 {
     /// <summary>
-    /// An authenticator that admits a client only once Steam has confirmed that its auth session ticket belongs to the Steam ID its link
+    /// An authenticator that admits a client only once Steam has confirmed that its auth session ticket belongs to the Steam ID its connection
     /// was authenticated as, that the account owns the game, and that it is not banned.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Steam already proves the Steam ID behind every link, which the engine's default authenticator trusts. A ticket adds what that
+    /// Steam already proves the Steam ID behind every connection, which the engine's default authenticator trusts. A ticket adds what that
     /// proof does not: the account owns the app, is not VAC banned, and is not borrowing a game it is barred from. A dedicated server wants
     /// this; a player hosting may.
     /// </para>
     /// <para>
-    /// Both sides run it. A client asks Steam for a ticket as soon as its link is up, and sends it once Steam says it is ready. The server
-    /// begins an auth session bound to the link's Steam ID, so a forged ticket, or someone else's, is refused, and approves the client
+    /// Both sides run it. A client asks Steam for a ticket as soon as it connects, and sends it once Steam says it is ready. The server
+    /// begins an auth session bound to the connection's Steam ID, so a forged ticket, or someone else's, is refused, and approves the client
     /// with that Steam ID as its identity once Steam answers. The host's own client, paired in process, is approved at once. Steam's answers
     /// arrive inside its callback pump and are applied on <see cref="NetworkLoopSteps.LateVariableUpdate"/>. An approving answer also names
     /// the account that owns the game license, which differs from the player's under Family Sharing, and the transport keeps it for
@@ -43,7 +43,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="connection">The client, which may be refused with a reason through <c>ServerManager.DenyClient(connection, notice)</c>.</param>
         /// <param name="steamId">
-        /// The Steam ID its link was authenticated as: the player, not the game's owner under Family Sharing, which
+        /// The Steam ID its connection was authenticated as: the player, not the game's owner under Family Sharing, which
         /// <see cref="SteamSockets.TryGetLicenseOwnerSteamId(Connection, out ulong)"/> reads once Steam has approved the ticket.
         /// </param>
         /// <returns>True to go on, or false to refuse the client.</returns>
@@ -61,7 +61,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         private CoreManager _coreManager;
         /// <summary>
-        /// The transport whose links this authenticator vouches for.
+        /// The transport whose connections this authenticator vouches for.
         /// </summary>
         private SteamSockets _steamSockets;
         /// <summary>
@@ -81,7 +81,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         private bool _isSessionOnGameServer;
         /// <summary>
-        /// Connecting clients whose ticket has not arrived yet, with the Steam ID their link was authenticated as.
+        /// Connecting clients whose ticket has not arrived yet, with the Steam ID their connection was authenticated as.
         /// </summary>
         private readonly Dictionary<Connection, ulong> _awaitingTicketSteamIdsByConnection = new();
         /// <summary>
@@ -118,10 +118,10 @@ namespace Nucleus.Integrations.Unity.Transports
         private const int MaximumTicketBytes = 1024;
 
         /// <summary>
-        /// Registers this as the server's authenticator, and starts sending this peer's own ticket whenever its client links up.
+        /// Registers this as the server's authenticator, and starts sending this peer's own ticket whenever its client connects.
         /// </summary>
         /// <param name="coreManager">The engine to register with.</param>
-        /// <param name="steamSockets">The transport whose links are vouched for.</param>
+        /// <param name="steamSockets">The transport whose connections are vouched for.</param>
         public void Initialize(CoreManager coreManager, SteamSockets steamSockets)
         {
             _coreManager = coreManager;
@@ -226,7 +226,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Asks <see cref="ClientAdmissionFilter"/> whether a connecting client may go on to the ticket check.
         /// </summary>
         /// <param name="connection">The client.</param>
-        /// <param name="steamId">The Steam ID its link was authenticated as.</param>
+        /// <param name="steamId">The Steam ID its connection was authenticated as.</param>
         /// <returns>True when there is no filter or it let the client on; false when it refused or threw.</returns>
         private bool IsAdmitted(Connection connection, ulong steamId)
         {
@@ -248,7 +248,7 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <summary>
-        /// Checks a connecting client's ticket against the Steam ID its link was authenticated as, then returns its pooled array.
+        /// Checks a connecting client's ticket against the Steam ID its connection was authenticated as, then returns its pooled array.
         /// </summary>
         /// <param name="messageContext">The context the ticket arrived in.</param>
         /// <param name="steamAuthTicketMessage">The ticket.</param>
@@ -267,10 +267,10 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <summary>
-        /// Begins an auth session for a connecting client's ticket, bound to the Steam ID its link was authenticated as.
+        /// Begins an auth session for a connecting client's ticket, bound to the Steam ID its connection was authenticated as.
         /// </summary>
         /// <param name="connection">The client.</param>
-        /// <param name="steamId">The Steam ID its link was authenticated as.</param>
+        /// <param name="steamId">The Steam ID its connection was authenticated as.</param>
         /// <param name="ticketSegment">The ticket it sent, valid only for this call.</param>
         private void StartSession(Connection connection, ulong steamId, ArraySegment<byte> ticketSegment)
         {
@@ -353,7 +353,7 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <summary>
-        /// Asks Steam for this peer's ticket when its client links up to another peer's server, and cancels it when the link drops.
+        /// Asks Steam for this peer's ticket when its client connects to another peer's server, and cancels it when that connection drops.
         /// </summary>
         /// <param name="connectionStateChange">The state change that was raised.</param>
         private void OnConnectionLocalStateChanged(ConnectionStateChange connectionStateChange)
@@ -380,14 +380,14 @@ namespace Nucleus.Integrations.Unity.Transports
         }
 
         /// <summary>
-        /// Writes this peer's ticket, bound to the server it is linked to; <see cref="ApplyOwnTicketReady"/> sends it once Steam says it is
+        /// Writes this peer's ticket, bound to the server it is connected to; <see cref="ApplyOwnTicketReady"/> sends it once Steam says it is
         /// ready.
         /// </summary>
         private void RequestOwnTicket()
         {
             CancelOwnTicket();
 
-            /* The ticket is bound to the server's identity, so a server handed it cannot replay it to another. Without a Steam link to read
+            /* The ticket is bound to the server's identity, so a server handed it cannot replay it to another. Without a Steam connection to read
              * that identity from, it stays invalid and the ticket is unbound. */
             SteamNetworkingIdentity serverIdentity = default;
             _steamSockets.ClientSocket?.TryGetServerIdentity(out serverIdentity);

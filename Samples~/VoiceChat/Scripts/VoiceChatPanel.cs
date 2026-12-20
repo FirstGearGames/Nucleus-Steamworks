@@ -57,7 +57,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.VoiceChat
         /// </summary>
         private string _serverSteamIdText = string.Empty;
         /// <summary>
-        /// The bound transport manager, watched for this peer's client connecting or stopping.
+        /// The transport manager, watched for this peer's client connecting or stopping.
         /// </summary>
         private TransportManager _transportManager;
         /// <summary>
