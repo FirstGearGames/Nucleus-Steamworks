@@ -365,7 +365,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
                 foreach (LobbyMember lobbyMember in _lobbyMembers)
                 {
                     _avatarsBySteamId.TryGetValue(lobbyMember.SteamId.m_SteamID, out Texture2D avatar);
-                    SampleGUI.PlayerRow(avatar, lobbyMember.Name, badge: lobbyMember.IsOwner ? "HOST" : null);
+                    SampleGUI.PlayerRow(avatar, lobbyMember.Name, badge: lobbyMember.IsLobbyOwner ? "HOST" : null);
                 }
 
                 if (isMemberListScrolling)
@@ -454,13 +454,13 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
         {
             _lobbyMembers.Clear();
 
-            CSteamID ownerSteamId = SteamMatchmaking.GetLobbyOwner(_lobbySteamId);
+            CSteamID lobbyOwnerSteamId = SteamMatchmaking.GetLobbyOwner(_lobbySteamId);
             int memberCount = SteamMatchmaking.GetNumLobbyMembers(_lobbySteamId);
 
             for (int i = 0; i < memberCount; i++)
             {
                 CSteamID memberSteamId = SteamMatchmaking.GetLobbyMemberByIndex(_lobbySteamId, i);
-                _lobbyMembers.Add(new(memberSteamId, SteamFriends.GetFriendPersonaName(memberSteamId), _lobbySteamId, memberSteamId == ownerSteamId));
+                _lobbyMembers.Add(new(memberSteamId, SteamFriends.GetFriendPersonaName(memberSteamId), _lobbySteamId, memberSteamId == lobbyOwnerSteamId));
                 RequestAvatar(memberSteamId);
             }
 
@@ -486,7 +486,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
                 if (!SteamFriends.GetFriendGamePlayed(friendSteamId, out FriendGameInfo_t friendGameInfo) || friendGameInfo.m_gameID != ownGameId || !friendGameInfo.m_steamIDLobby.IsValid())
                     continue;
 
-                _friendsInLobbies.Add(new(friendSteamId, SteamFriends.GetFriendPersonaName(friendSteamId), friendGameInfo.m_steamIDLobby, isOwner: false));
+                _friendsInLobbies.Add(new(friendSteamId, SteamFriends.GetFriendPersonaName(friendSteamId), friendGameInfo.m_steamIDLobby, isLobbyOwner: false));
                 RequestAvatar(friendSteamId);
             }
 
@@ -598,10 +598,10 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
             }
 
             CSteamID enteredLobbySteamId = new(lobbyEnter.m_ulSteamIDLobby);
-            CSteamID ownerSteamId = SteamMatchmaking.GetLobbyOwner(enteredLobbySteamId);
+            CSteamID lobbyOwnerSteamId = SteamMatchmaking.GetLobbyOwner(enteredLobbySteamId);
 
             // OnLobbyCreated records a lobby this peer created, so one asked for before this peer last left is not taken over here.
-            if (ownerSteamId == SteamUser.GetSteamID())
+            if (lobbyOwnerSteamId == SteamUser.GetSteamID())
             {
                 if (enteredLobbySteamId == _lobbySteamId)
                     RefreshLobby();
@@ -621,7 +621,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
             }
 
             // The host served this lobby, so a different owner means Steam handed the lobby on after the host left.
-            if (serverSteamId != ownerSteamId)
+            if (serverSteamId != lobbyOwnerSteamId)
             {
                 Leave("The host of that lobby has left.");
 
@@ -816,7 +816,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
             /// <summary>
             /// Whether the user owns that lobby.
             /// </summary>
-            public readonly bool IsOwner;
+            public readonly bool IsLobbyOwner;
 
             /// <summary>
             /// Creates the entry.
@@ -824,13 +824,13 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.Lobbies
             /// <param name="steamId">The user's Steam ID.</param>
             /// <param name="name">The user's Steam display name.</param>
             /// <param name="lobbySteamId">The lobby the user is in.</param>
-            /// <param name="isOwner">Whether the user owns that lobby.</param>
-            public LobbyMember(CSteamID steamId, string name, CSteamID lobbySteamId, bool isOwner)
+            /// <param name="isLobbyOwner">Whether the user owns that lobby.</param>
+            public LobbyMember(CSteamID steamId, string name, CSteamID lobbySteamId, bool isLobbyOwner)
             {
                 SteamId = steamId;
                 Name = name;
                 LobbySteamId = lobbySteamId;
-                IsOwner = isOwner;
+                IsLobbyOwner = isLobbyOwner;
             }
         }
     }

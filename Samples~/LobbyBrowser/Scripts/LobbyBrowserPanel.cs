@@ -372,7 +372,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
         /// <summary>
         /// Publishes this peer's ping location in its lobby's data, or leaves it pending while the relay network has not measured it.
         /// </summary>
-        private void TryPublishPingLocation()
+        private void PublishPingLocation()
         {
             // A negative age means the relay network has not measured this peer's location yet.
             if (SteamNetworkingUtils.GetLocalPingLocation(out SteamNetworkPingLocation_t pingLocation) < 0f)
@@ -458,7 +458,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
 
             SteamMatchmaking.SetLobbyData(_lobbySteamId, SampleKey, SampleValue);
             SteamMatchmaking.SetLobbyData(_lobbySteamId, NameKey, _lobbyNameText);
-            TryPublishPingLocation();
+            PublishPingLocation();
 
             // The server is already listening, so players may dial it from here on, at the Steam ID the transport reports it is reached at.
             SteamMatchmaking.SetLobbyGameServer(_lobbySteamId, unGameServerIP: 0, unGameServerPort: 0, new(_steamTransport.SteamSockets.HostedSteamId));
@@ -482,10 +482,10 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
             }
 
             CSteamID enteredLobbySteamId = new(lobbyEnter.m_ulSteamIDLobby);
-            CSteamID ownerSteamId = SteamMatchmaking.GetLobbyOwner(enteredLobbySteamId);
+            CSteamID lobbyOwnerSteamId = SteamMatchmaking.GetLobbyOwner(enteredLobbySteamId);
 
             // OnLobbyCreated records a lobby this peer created, so one asked for before this peer last left is not taken over here.
-            if (ownerSteamId == SteamUser.GetSteamID())
+            if (lobbyOwnerSteamId == SteamUser.GetSteamID())
                 return;
 
             _lobbySteamId = enteredLobbySteamId;
@@ -499,7 +499,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
             }
 
             // The host served this lobby, so a different owner means Steam handed the lobby on after the host left.
-            if (serverSteamId != ownerSteamId)
+            if (serverSteamId != lobbyOwnerSteamId)
             {
                 Leave("The host of that lobby has left.");
 
@@ -526,7 +526,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.LobbyBrowser
         private void OnRelayNetworkStatusChanged(SteamRelayNetworkStatus_t steamRelayNetworkStatus)
         {
             if (_isPingLocationPending && steamRelayNetworkStatus.m_eAvail is ESteamNetworkingAvailability.k_ESteamNetworkingAvailability_Current)
-                TryPublishPingLocation();
+                PublishPingLocation();
         }
 
         /// <summary>

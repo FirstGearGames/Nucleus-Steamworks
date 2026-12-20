@@ -121,7 +121,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.VoiceChat
         /// </summary>
         private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
         /// <summary>
-        /// The most compressed voice read from Steam at once; Steam recommends a buffer of up to 8 KiB.
+        /// The most compressed voice read from Steam at once; Steam recommends a buffer of up to 8 KB.
         /// </summary>
         private const int CompressedVoiceBufferLength = 8 * 1024;
         /// <summary>

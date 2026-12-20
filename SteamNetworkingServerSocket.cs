@@ -630,7 +630,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </remarks>
         private void RequestFakeIp()
         {
-            if (SteamSocketsInterface.BeginAsyncRequestFakeIP(IsGameServer))
+            if (SteamSocketsInterface.TryStartFakeIPRequest(IsGameServer))
                 return;
 
             SteamSocketsInterface.GetFakeIP(IsGameServer, out SteamNetworkingFakeIPResult_t fakeIpResult);

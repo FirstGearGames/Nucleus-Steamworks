@@ -149,7 +149,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.QuickMatch
             if (_isHost)
                 StartHost();
             else
-                TryStartClientFromLobby();
+                StartClientFromLobby();
         }
 
         /// <summary>
@@ -189,7 +189,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.QuickMatch
         /// Reads the lobby's game server and owner, connects when the server is ready, and returns to the menu when the host has left.
         /// </summary>
         /// <remarks>A member that loads after the host named the server has already missed <see cref="OnLobbyGameCreated"/>, so this reads it.</remarks>
-        private void TryStartClientFromLobby()
+        private void StartClientFromLobby()
         {
             if (SteamMatchmaking.GetLobbyOwner(_lobbySteamId) != _hostSteamId)
             {

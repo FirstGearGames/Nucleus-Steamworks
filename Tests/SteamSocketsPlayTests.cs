@@ -105,7 +105,7 @@ namespace Nucleus.Integrations.Unity.Tests
         /// <returns>The coroutine driving the case.</returns>
         [UnityTest]
         [Timeout(120000)]
-        public IEnumerator HostsOwnClient_PairsInProcess_AndPairsAgainAfterLeaving()
+        public IEnumerator HostsLocalClient_PairsInProcess_AndPairsAgainAfterLeaving()
         {
             GameObject hostObject = NewInactiveObject("SteamHost");
             UnityCoreManager hostCoreManager = hostObject.AddComponent<UnityCoreManager>();
@@ -224,7 +224,7 @@ namespace Nucleus.Integrations.Unity.Tests
         /// <returns>The coroutine driving the case.</returns>
         [UnityTest]
         [Timeout(120000)]
-        public IEnumerator RemoteClient_ByIpAddress_HasALinkStatusOnBothSides_AndTheHostsOwnClientHasNone()
+        public IEnumerator RemoteClient_ByIpAddress_HasAConnectionStatusOnBothSides_AndTheHostsLocalClientHasNone()
         {
             ushort port = ProbeFreeUdpPort();
 

@@ -142,7 +142,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <remarks>
         /// Read when the server starts and when the client connects. Steam holds each connection to a fixed rate whatever the line beneath
-        /// it could carry, and its own is 256 KiB a second, slower than nearly any player's connection: a join wider than a few dozen
+        /// it could carry, and its own is 256 KB a second, slower than nearly any player's connection: a join wider than a few dozen
         /// kilobytes a tick then queues behind it, and an object wider than that takes longer to arrive than a client waits for it.
         /// </remarks>
         public uint SendRateKilobytesPerSecond { get; set; } = DefaultSendRateKilobytesPerSecond;

@@ -143,7 +143,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         /// <param name="isGameServer">True for the game server interface.</param>
         /// <param name="options">The settings every connection the socket accepts is opened with, or <see langword="null"/> for Steam's own.</param>
-        /// <remarks>Needs <see cref="BeginAsyncRequestFakeIP"/> called first, though not its grant to have arrived.</remarks>
+        /// <remarks>Needs <see cref="TryStartFakeIPRequest"/> called first, though not its grant to have arrived.</remarks>
         internal static HSteamListenSocket CreateListenSocketP2PFakeIP(bool isGameServer, SteamNetworkingConfigValue_t[] options) => isGameServer ? SteamGameServerNetworkingSockets.CreateListenSocketP2PFakeIP(FakePortIndex, GetOptionCount(options), options) : SteamNetworkingSockets.CreateListenSocketP2PFakeIP(FakePortIndex, GetOptionCount(options), options);
 
         /// <summary>
@@ -152,7 +152,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <param name="isGameServer">True for the game server interface.</param>
         /// <returns>True when a new request began; false when one was already made in this process, whose grant <see cref="GetFakeIP"/> reads.</returns>
         /// <remarks>The grant arrives later as a <see cref="SteamNetworkingFakeIPResult_t"/> callback.</remarks>
-        internal static bool BeginAsyncRequestFakeIP(bool isGameServer) => isGameServer ? SteamGameServerNetworkingSockets.BeginAsyncRequestFakeIP(nNumPorts: 1) : SteamNetworkingSockets.BeginAsyncRequestFakeIP(nNumPorts: 1);
+        internal static bool TryStartFakeIPRequest(bool isGameServer) => isGameServer ? SteamGameServerNetworkingSockets.BeginAsyncRequestFakeIP(nNumPorts: 1) : SteamNetworkingSockets.BeginAsyncRequestFakeIP(nNumPorts: 1);
 
         /// <summary>
         /// Reads the fake IP address this process was already granted.

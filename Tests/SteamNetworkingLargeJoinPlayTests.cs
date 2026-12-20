@@ -27,7 +27,7 @@ namespace Nucleus.Integrations.Unity.Tests
     /// <remarks>
     /// Needs the Steam client running and signed in, and a <c>steam_appid.txt</c> holding an app id (480, Spacewar, for testing) in the
     /// project folder. Without them every case is ignored rather than failed. The client reaches the server by IP, since a peer cannot
-    /// reach its own Steam ID through the relay network. At Steam's own send rate, 256 KiB a second, each 64 KiB value takes a quarter
+    /// reach its own Steam ID through the relay network. At Steam's own send rate, 256 KB a second, each 64 KB value takes a quarter
     /// of a second to arrive, several ticks, which a client has to wait out rather than report lost.
     /// </remarks>
     public class SteamNetworkingLargeJoinPlayTests
@@ -37,9 +37,9 @@ namespace Nucleus.Integrations.Unity.Tests
         /// </summary>
         private const int SystemCount = 50;
         /// <summary>
-        /// The width of each system's string, in kibibytes.
+        /// The width of each system's string, in kilobytes.
         /// </summary>
-        private const int LabelKibibytes = 64;
+        private const int LabelKilobytes = 64;
         /// <summary>
         /// How many times the state's own size the server may send for the join.
         /// </summary>
@@ -49,7 +49,7 @@ namespace Nucleus.Integrations.Unity.Tests
         /// </summary>
         private const float JoinSeconds = 60f;
         /// <summary>
-        /// The transport's send rate that keeps Steam's own, 256 KiB a second.
+        /// The transport's send rate that keeps Steam's own, 256 KB a second.
         /// </summary>
         private const uint SteamsOwnSendRate = 0;
         /// <summary>
@@ -124,7 +124,7 @@ namespace Nucleus.Integrations.Unity.Tests
         }
 
         /// <summary>
-        /// A late join over a world of 64 KiB values arrives whole, having been sent little more than the state.
+        /// A late join over a world of 64 KB values arrives whole, having been sent little more than the state.
         /// </summary>
         /// <returns>The coroutine driving the case.</returns>
         [UnityTest]
@@ -189,8 +189,8 @@ namespace Nucleus.Integrations.Unity.Tests
 
             uint[] systemIds = new uint[SystemCount];
             string[] labels = new string[SystemCount];
-            System.Random random = new(LabelKibibytes);
-            char[] characters = new char[LabelKibibytes * 1024];
+            System.Random random = new(LabelKilobytes);
+            char[] characters = new char[LabelKilobytes * 1024];
 
             for (int systemIndex = 0; systemIndex < SystemCount; systemIndex++)
             {
@@ -229,7 +229,7 @@ namespace Nucleus.Integrations.Unity.Tests
 
             joinResult.HeldCount = CountLabelsHeld(client, systemIds, labels);
             joinResult.Seconds = Time.realtimeSinceStartup - joinStartedAt;
-            joinResult.StateBytes = (long)SystemCount * LabelKibibytes * 1024;
+            joinResult.StateBytes = (long)SystemCount * LabelKilobytes * 1024;
             joinResult.SentBytes = server.TransportManager.TotalBytesSent - sentBytesBeforeJoin;
             joinResult.ReceivedBytes = client.TransportManager.TotalBytesReceived;
             joinResult.BudgetKilobytes = maximumObjectKilobytesPerTick;
@@ -362,7 +362,7 @@ namespace Nucleus.Integrations.Unity.Tests
             public double SentToStateRatio => StateBytes == 0 ? 0 : (double)SentBytes / StateBytes;
 
             /// <inheritdoc/>
-            public override string ToString() => $"[{SystemCount}] x [{LabelKibibytes}] KiB at [{BudgetKilobytes}] kB a tick over Steam at [{SendRateKilobytesPerSecond}] KiB/s (0 is Steam's own, 256): held [{HeldCount}] after [{Seconds:F1}] s, state [{StateBytes}] bytes, sent [{SentBytes}] ({SentToStateRatio:F2}x), received [{ReceivedBytes}], loss repairs [{LossRepairCount}], timeout recoveries [{RecoveryCount}].";
+            public override string ToString() => $"[{SystemCount}] x [{LabelKilobytes}] KB at [{BudgetKilobytes}] KB a tick over Steam at [{SendRateKilobytesPerSecond}] KB/s (0 is Steam's own, 256): held [{HeldCount}] after [{Seconds:F1}] s, state [{StateBytes}] bytes, sent [{SentBytes}] ({SentToStateRatio:F2}x), received [{ReceivedBytes}], loss repairs [{LossRepairCount}], timeout recoveries [{RecoveryCount}].";
         }
     }
 }

@@ -31,5 +31,5 @@ Distance widening cannot be tested on one machine.
 
 - `QuickMatchPanel.ReadLobby` is read by the owner on every update, and starts a full lobby.
 - `QuickMatchPanel.ApplyMergeResults` holds the rule that lets exactly one of two waiting players move.
-- `QuickMatchGame.TryStartClientFromLobby` reads the game server for a member that loaded after the host named it.
+- `QuickMatchGame.StartClientFromLobby` reads the game server for a member that loaded after the host named it.
 - `QuickMatchGame.OnClientAdmission` is the lobby member check.

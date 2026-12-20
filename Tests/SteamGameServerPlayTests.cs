@@ -244,11 +244,11 @@ namespace Nucleus.Integrations.Unity.Tests
         public IEnumerator TicketAuthentication_RecordsTheLicenseOwner_BeforeTheClientIsAnnounced()
         {
             ulong ownSteamId = SteamUser.GetSteamID().m_SteamID;
-            ulong ownerSteamIdWhenAnnounced = SteamSockets.UnsetSteamId;
+            ulong licenseOwnerSteamIdWhenAnnounced = SteamSockets.UnsetSteamId;
             ushort port = ProbeFreeUdpPort();
             SteamSockets serverTransport = null;
 
-            void OnClientAuthenticated(Connection connection) => serverTransport.TryGetLicenseOwnerSteamId(connection, out ownerSteamIdWhenAnnounced);
+            void OnClientAuthenticated(Connection connection) => serverTransport.TryGetLicenseOwnerSteamId(connection, out licenseOwnerSteamIdWhenAnnounced);
 
             UnityTransportManager serverTransportManager = CreatePeer("SteamGameServer", string.Empty);
             UnityTransportManager clientTransportManager = CreatePeer("SteamClient", $"127.0.0.1:{port}");
@@ -286,10 +286,10 @@ namespace Nucleus.Integrations.Unity.Tests
 
             uint remoteClientConnectionId = remoteClientConnection.Id;
 
-            Assert.AreEqual(ownSteamId, ownerSteamIdWhenAnnounced, "The license owner could not be read when the client was announced.");
+            Assert.AreEqual(ownSteamId, licenseOwnerSteamIdWhenAnnounced, "The license owner could not be read when the client was announced.");
             Assert.IsTrue(serverTransport.TryGetLicenseOwnerSteamId(remoteClientConnection, out ulong licenseOwnerSteamId), "The game server holds no license owner for its client.");
             Assert.AreEqual(ownSteamId, licenseOwnerSteamId, "The license owner of an account that owns the game is not its own Steam ID.");
-            Assert.IsTrue(serverTransport.TryGetLicenseOwnerSteamId(remoteClientConnectionId, out ulong ownerSteamIdById) && ownerSteamIdById == ownSteamId, "The license owner could not be read by connection id.");
+            Assert.IsTrue(serverTransport.TryGetLicenseOwnerSteamId(remoteClientConnectionId, out ulong licenseOwnerSteamIdById) && licenseOwnerSteamIdById == ownSteamId, "The license owner could not be read by connection id.");
 
             int serverReceivedValue = -1;
             int clientReceivedValue = -1;

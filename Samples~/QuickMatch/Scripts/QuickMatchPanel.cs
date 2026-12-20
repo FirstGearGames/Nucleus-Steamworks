@@ -320,10 +320,10 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.QuickMatch
             }
 
             CSteamID ownSteamId = SteamUser.GetSteamID();
-            bool isOwner = SteamMatchmaking.GetLobbyOwner(_lobbySteamId) == ownSteamId;
+            bool isLobbyOwner = SteamMatchmaking.GetLobbyOwner(_lobbySteamId) == ownSteamId;
             _lobbyMemberCount = SteamMatchmaking.GetNumLobbyMembers(_lobbySteamId);
 
-            if (isOwner && _lobbyMemberCount >= _targetPlayerCount)
+            if (isLobbyOwner && _lobbyMemberCount >= _targetPlayerCount)
             {
                 StopMergeTimer();
                 SteamMatchmaking.SetLobbyJoinable(_lobbySteamId, bLobbyJoinable: false);
@@ -335,7 +335,7 @@ namespace Nucleus.Integrations.Unity.Steamworks.Samples.QuickMatch
                 return;
             }
 
-            if (!isOwner || _lobbyMemberCount > 1)
+            if (!isLobbyOwner || _lobbyMemberCount > 1)
                 StopMergeTimer();
             else if (_mergeTimerCancellationTokenSource is null)
                 StartMergeTimer();
