@@ -264,7 +264,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// </summary>
         private SteamTicketAuthenticator _steamTicketAuthenticator;
         /// <summary>
-        /// The filter handed to the transport, or <see langword="null"/> for none.
+        /// The validator handed to the transport, or <see langword="null"/> for none.
         /// </summary>
         private SteamSockets.ConnectingClientValidatorHandler _connectingClientValidator;
         /// <summary>

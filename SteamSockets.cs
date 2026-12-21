@@ -547,7 +547,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// Asks <see cref="ConnectingClientValidator"/> whether a client asking to connect may go on.
         /// </summary>
         /// <param name="steamId">Who is asking.</param>
-        /// <returns>True when there is no filter or it accepted the client; false when it refused or threw.</returns>
+        /// <returns>True when there is no validator or it accepted the client; false when it refused or threw.</returns>
         internal bool IsConnectingClientAllowed(ulong steamId)
         {
             ConnectingClientValidatorHandler connectingClientValidator = ConnectingClientValidator;

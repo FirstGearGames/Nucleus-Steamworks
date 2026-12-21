@@ -391,20 +391,20 @@ namespace Nucleus.Integrations.Unity.Tests
         }
 
         /// <summary>
-        /// A client the connecting filter refuses is closed before the engine hears of it, the filter is asked with the client's own Steam
-        /// ID, and the same client joins once the filter lets it.
+        /// A client the connecting-client validator refuses is closed before the engine hears of it, the validator is asked with the client's
+        /// own Steam ID, and the same client joins once the validator lets it.
         /// </summary>
         /// <returns>The coroutine driving the case.</returns>
         [UnityTest]
         [Timeout(120000)]
-        public IEnumerator RemoteClient_RefusedByTheConnectingFilter_NeverJoins_AndJoinsOnceLetIn()
+        public IEnumerator RemoteClient_RefusedByTheConnectingClientValidator_NeverJoins_AndJoinsOnceLetIn()
         {
             ushort port = ProbeFreeUdpPort();
             ulong ownSteamId = SteamUser.GetSteamID().m_SteamID;
             ulong askedSteamId = SteamSockets.UnsetSteamId;
             bool isClientAllowed = false;
 
-            bool FilterConnectingClient(ulong steamId)
+            bool ValidateConnectingClient(ulong steamId)
             {
                 askedSteamId = steamId;
 
@@ -414,7 +414,7 @@ namespace Nucleus.Integrations.Unity.Tests
             GameObject serverObject = NewInactiveObject("SteamServer");
             UnityCoreManager serverCoreManager = serverObject.AddComponent<UnityCoreManager>();
             UnityTransportManager serverTransportManager = serverObject.AddComponent<UnityTransportManager>();
-            serverObject.AddComponent<SteamTransport>().ConnectingClientValidator = FilterConnectingClient;
+            serverObject.AddComponent<SteamTransport>().ConnectingClientValidator = ValidateConnectingClient;
             serverObject.SetActive(true);
 
             yield return WaitForTask(serverTransportManager.EnsureAddedAsync());
@@ -444,15 +444,15 @@ namespace Nucleus.Integrations.Unity.Tests
 
             LogAssert.ignoreFailingMessages = false;
 
-            Assert.AreEqual(ownSteamId, askedSteamId, "The filter was not asked with the connecting client's Steam ID.");
-            Assert.IsFalse(IsClientAuthenticated(clientTransportManagerCore), "A client the filter refused joined.");
-            Assert.AreEqual(0, serverTransportManagerCore.ActiveConnections.Count, "The server holds a client the filter refused.");
+            Assert.AreEqual(ownSteamId, askedSteamId, "The validator was not asked with the connecting client's Steam ID.");
+            Assert.IsFalse(IsClientAuthenticated(clientTransportManagerCore), "A client the validator refused joined.");
+            Assert.AreEqual(0, serverTransportManagerCore.ActiveConnections.Count, "The server holds a client the validator refused.");
 
             isClientAllowed = true;
 
             yield return WaitForTask(clientTransportManager.StartClientAsync());
             yield return WaitUntil(() => IsClientAuthenticated(clientTransportManagerCore));
-            Assert.IsTrue(IsClientAuthenticated(clientTransportManagerCore), "The client never joined once the filter let it in.");
+            Assert.IsTrue(IsClientAuthenticated(clientTransportManagerCore), "The client never joined once the validator let it in.");
         }
 
         /// <summary>
