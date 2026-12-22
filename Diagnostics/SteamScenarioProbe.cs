@@ -77,7 +77,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// The time of the next call and log line.
         /// </summary>
-        private float _nextIntervalTime;
+        private float _nextCallSeconds;
         /// <summary>
         /// Whether this component started Steam, so it shuts down only what it started.
         /// </summary>
@@ -120,7 +120,7 @@ namespace Nucleus.Integrations.Unity.Transports
 
             Debug.Log($"[SteamScenarioProbe] [{_role}] as Steam ID [{SteamUser.GetSteamID().m_SteamID}]{(_role is SteamConnectionProbeRole.Client ? $", connecting to host [{_hostSteamId}]" : string.Empty)}. Set the demo driver's starting role to [{_role}].");
 
-            _nextIntervalTime = Time.unscaledTime + _intervalSeconds;
+            _nextCallSeconds = Time.unscaledTime + _intervalSeconds;
         }
 
         /// <summary>
@@ -135,10 +135,10 @@ namespace Nucleus.Integrations.Unity.Transports
 
             WalkControlledPlayerObject();
 
-            if (Time.unscaledTime < _nextIntervalTime)
+            if (Time.unscaledTime < _nextCallSeconds)
                 return;
 
-            _nextIntervalTime = Time.unscaledTime + _intervalSeconds;
+            _nextCallSeconds = Time.unscaledTime + _intervalSeconds;
 
             if (_role is SteamConnectionProbeRole.Host)
                 HookAndLogHost();

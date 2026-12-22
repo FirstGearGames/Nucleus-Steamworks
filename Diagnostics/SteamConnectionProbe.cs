@@ -84,7 +84,7 @@ namespace Nucleus.Integrations.Unity.Transports
         /// <summary>
         /// The time of the next probe and log line.
         /// </summary>
-        private float _nextIntervalTime;
+        private float _nextProbeSeconds;
         /// <summary>
         /// Whether the probe is running, set once the transport has been added and started.
         /// </summary>
@@ -166,7 +166,7 @@ namespace Nucleus.Integrations.Unity.Transports
             }
 
             _lastTotalBytesReceived = _unityCoreManager.CoreManager.TransportManager.TotalBytesReceived;
-            _nextIntervalTime = Time.unscaledTime + _intervalSeconds;
+            _nextProbeSeconds = Time.unscaledTime + _intervalSeconds;
             _isRunning = true;
         }
 
@@ -178,10 +178,10 @@ namespace Nucleus.Integrations.Unity.Transports
             if (_isSteamStarted)
                 SteamAPI.RunCallbacks();
 
-            if (!_isRunning || Time.unscaledTime < _nextIntervalTime)
+            if (!_isRunning || Time.unscaledTime < _nextProbeSeconds)
                 return;
 
-            _nextIntervalTime = Time.unscaledTime + _intervalSeconds;
+            _nextProbeSeconds = Time.unscaledTime + _intervalSeconds;
 
             if (_role is SteamConnectionProbeRole.Host)
                 LogHost();
