@@ -4,16 +4,22 @@
 
 ## Requirements
 
-- Unity 6.5 or newer, with Nucleus 0.8.0 or later in the project. This assembly references `Nucleus.dll`, `CodeBoost.dll` and `Newfarm.Client.dll`, which Nucleus installs in `Assets/Nucleus`.
+- Unity 6.5 or newer, with Nucleus 0.8.x in the project. This assembly references `Nucleus.dll`, `CodeBoost.dll` and `Newfarm.Client.dll`, which Nucleus installs in `Assets/Nucleus`.
 - [Steamworks.NET](https://github.com/rlabrecque/Steamworks.NET) installed as a package (`com.rlabrecque.steamworks.net`). Installing it defines `NUCLEUS_STEAMWORKS`, which is what makes the transport compile. Until then only the **Steam Transport** component compiles, and its inspector has an **Install Steamworks.NET** button, which needs Git. If Steamworks.NET came into the project another way, add `NUCLEUS_STEAMWORKS` to the Scripting Define Symbols yourself.
 - Something in your game that initializes Steam and runs its callbacks every frame, such as Heathen's Foundation for Steamworks, a `SteamManager`, or your own call to `SteamAPI.RunCallbacks`. The transport never initializes Steam itself, because a process holds one Steam session and your game owns it.
 - A desktop platform: Windows, macOS or Linux, plus the Editor.
+
+## Versioning
+
+**Steamworks 1.6.1 targets Nucleus 0.8.x.** The Git tag `nucleus-0.8.0` pins this release. The first two numbers match the Nucleus major and minor version. The last number counts updates to this transport, so it can differ from your Nucleus patch version.
+
+The `nucleusCompatibility` field in `package.json` gives the supported range, including the minimum and excluding the upper bound. The Unity package keeps its existing 1.x version sequence so upgrades move forward.
 
 ## Install
 
 This folder is a Unity package (`com.firstgeargames.nucleus.steamworks`). Either:
 
-- In the Package Manager, choose **Install package from git URL** and enter `https://github.com/FirstGearGames/Nucleus-Steamworks.git`. Add `#v1.6.0` to the end to pin a release.
+- In the Package Manager, choose **Install package from git URL** and enter `https://github.com/FirstGearGames/Nucleus-Steamworks.git#nucleus-0.8.0`.
 - Or, in the Package Manager, choose **Install package from disk** and pick this folder's `package.json`, or add `"com.firstgeargames.nucleus.steamworks": "file:<path to this folder>"` to `Packages/manifest.json`. Edits made in Unity are saved straight back to this folder.
 - Or copy the folder into your project's `Packages` or `Assets` folder.
 
