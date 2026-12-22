@@ -59,6 +59,8 @@ The transport also reads three launch arguments, when your game calls `ApplyComm
 
 A dedicated server turns on **Is Game Server** and runs as a Steam game server: your game calls `GameServer.Init`, logs on with `SteamGameServer.LogOnAnonymous()` or a login token, and calls `GameServer.RunCallbacks()` every frame. It needs no Steam client on the machine.
 
+To appear in Steam's internet list, the server also needs a version with four parts, such as `1.0.0.0`, passed to `GameServer.Init`, and `SteamGameServer.SetProduct`, `SetModDir` and `SetGameDescription` called before it logs on. Steam leaves out a server with no mod directory or a shorter version and reports no error.
+
 With **Addressing** on **Fake IP**, players reach the server at an address Steam grants it rather than its real one, over Valve's relay, so nobody learns where the server is and no port is opened.
 
 1. Call `SteamGameServerNetworkingSockets.BeginAsyncRequestFakeIP(1)` after `GameServer.Init` and before logging on. Steam needs to know before the log on that the server will use a fake IP address.

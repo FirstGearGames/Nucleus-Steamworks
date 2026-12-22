@@ -41,6 +41,8 @@ Turn on **Is Game Server** so the server runs on Steam's game server interface r
 4. Start the server. Under **Fake IP**, once Steam grants the address the server logs it and `SteamSockets.HostedFakeAddress` holds it, such as `169.254.12.34:27015`. It stays the same for as long as the process runs, across restarts of the server.
 5. Hand that address to players, through a server browser or a lobby, and set it as `RemoteAddress` on each of them.
 
+To appear in Steam's internet list, the server also needs a version with four parts, such as `1.0.0.0`, passed to `GameServer.Init`, and `SteamGameServer.SetProduct`, `SetModDir` and `SetGameDescription` called before it logs on. Steam leaves out a server with no mod directory or a shorter version and reports no error.
+
 ## Lobbies and Steam IDs
 
 Nucleus ships no lobby code. A Steam lobby only has to carry the host's Steam ID: once its server runs, the host reads `HostedSteamId` and stores it in the lobby, for example as the lobby's game server, and each joiner sets `RemoteSteamId` from it and starts its client.
